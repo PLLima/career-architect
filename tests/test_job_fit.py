@@ -125,6 +125,38 @@ class LevelTest(unittest.TestCase):
         both = levels_of("Quantum Intern / Working Student")
         self.assertEqual(both, ("internship", "student_job"))
 
+    def test_the_kinds_of_jobs_in_many_languages(self) -> None:
+        """Jobs are read from more than seventy countries."""
+        self._check(
+            "internship", "Staż w dziale HR", "Praktik inom marknadsföring", "Stajyer Mühendis",
+            "Стажёр-аналитик", "Стажування в банку", "Thực tập sinh Marketing", "Magang Desain",
+            "Πρακτική άσκηση", "מתמחה במשפטים", "متدرب محاسبة", "นักศึกษาฝึกงาน",
+        )  # fmt: skip
+        self._check(
+            "apprenticeship", "Kontorelev", "Uczeń - mechanik", "Çırak elektrikçi",
+            "Ученик сварщика", "学徒工", "機械加工の見習い", "BBL Monteur", "Apprendistato - Cameriere",
+        )  # fmt: skip
+        self._check(
+            "student_job", "Brigádník do skladu", "Diákmunka - eladó", "Praca dla studenta",
+            "Работа для студентов", "דרושים סטודנטים", "工讀生",
+        )  # fmt: skip
+        self._check(
+            "doctoral", "Stipendiat i biologi", "Väitöskirjatutkija", "Аспирант кафедры физики",
+            "Doctorado en química", "Doktorantka", "博士研究員",
+        )  # fmt: skip
+        self._check(
+            "volunteering", "Wolontariusz", "Önkéntes", "Волонтёр", "Gönüllü öğretmen", "志工",
+            "Bundesfreiwilligendienst", "Volontariato in ospedale", "อาสาสมัคร",
+        )  # fmt: skip
+        self._check(
+            "graduate", "Absolwent prawa", "Yeni mezun mühendis", "Младший бухгалтер",
+            "Vastavalmistunut insinööri", "Nyutdannet sykepleier", "Volontariat Redaktion",
+        )  # fmt: skip
+        # Paid for years in Germany, and without pay in Sweden.
+        self.assertEqual(levels_of("Volontär"), ("unclear",))
+        for ordinary in ("Lärare för elever", "Специалист по добровольному страхованию"):
+            self.assertEqual(levels_of(ordinary), ("regular",))
+
     def test_beginners_in_east_asian_languages(self) -> None:
         """Which put no space between words."""
         self._check("internship", "长期实习生", "インターン", "마케팅 인턴")

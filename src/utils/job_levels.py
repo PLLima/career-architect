@@ -88,7 +88,11 @@ _LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
         r"tirocinante", r"stagist[aei]", r"pr[áa]cticas", r"practicantes?", r"becari[oa]s?",
         r"pasant[ií]as?", r"pasantes?", r"fin d['’][ée]tudes", r"pfe", r"praktyk(?:i|ant\w*)",
         r"sta[żz]yst\w*", r"st[áa]ž\w*", r"\w*harjoittelija\w*", r"gyakornok\w*",
-        r"(?:meewerk|afstudeer|student|snuffel)stages?",
+        r"(?:meewerk|afstudeer|student|snuffel)stages?", r"sta[żz]e?", r"praktik",
+        r"praksisplass\w*", r"praks[ae]", r"harjoittelu\w*", r"stagi(?:u|ar\w*)",
+        r"staj(?:yer\w*)?", r"magang\w*", r"th[ựu]c t[ậa]p(?: sinh)?", r"стаж[её]р\w*",
+        r"стажант\w*", r"стажировк\w*", r"стажуван\w*", r"практикант\w*", r"πρακτικ[ήη] [άα]σκηση",
+        r"ασκο[ύυ]μεν\w*", r"מתמח\w*", r"התמחות", r"متدرب\w*", r"تدريب (?:صيفي|تعاوني)",
     ),
     "apprenticeship": _any_of(
         r"apprentices?(?:hips?)?", r"apprenti(?:e|s|es|\(e\)|\.e|·e)?", r"apprentissages?",
@@ -96,25 +100,41 @@ _LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
         r"ausbildung\w*", r"auszubildende\w*", r"azubis?", r"duales? studi\w+", r"lehrlinge?",
         r"lehrstellen?", r"umschulung\w*", r"aprendi(?:z|zes|ces)", r"apprendist[ai]",
         r"werkend leren", r"opleidings?plaats\w*", r"leerling\w*", r"l[äæ]rlinge?\w*",
-        r"oppisopimus\w*",
+        r"oppisopimus\w*", r"apprendistat[oi]", r"u[čc]e[ňn]", r"uczeń", r"nauka zawodu",
+        r"młodocian\w*", r"çırak\w*", r"\w*elev(?:plads)?", r"bbl", r"naučnik\w*", r"ucenic\w*",
+        r"pemagangan", r"học việc", r"ученик\w*", r"учень", r"учн\w+", r"чирак\w*",
+        r"μαθητεία\w*", r"μαθητευ[όο]μεν\w*", r"חני(?:ך|כ\w+)",
     ),
     "student_job": _any_of(
         r"werkstudent\w*", r"(?:working|summer|part[ -]time) students?", r"jobstudent\w*",
         r"studentische\w*", r"student (?:workers?|assistants?|associates?|jobs?|employees?)",
         r"studenten?(?:job|bijbaan|aushilfe)\w*", r"bijbaan\w*", r"ferienjobs?",
-        r"jobs? (?:[ée]tudiants?|d['’][ée]t[ée])", r"studenter?med\w+",
+        r"jobs? (?:[ée]tudiants?|d['’][ée]t[ée])", r"studenter?med\w+", r"studiejobs?",
+        r"student(?:jobb|en ?baan)\w*", r"(?:deltids|extra)jobb student\w*",
+        r"praca dla student\w+", r"práce pro studenty", r"φοιτητ\w+", r"brigád\w*", r"diákmunk\w*",
+        r"studentski posao", r"lavor[oi] per studenti", r"job studen[țt]i",
+        r"part[ -]time (?:öğrenci\w*|mahasiswa)", r"việc làm thêm\b.*", r"(?:для|за) студент\w+",
+        r"ל?סטודנט\w*", r"للطلاب",
     ),
     "doctoral": _any_of(
         r"(?:ph\.?d|doctoral) (?:positions?|students?|candidates?|thes[ie]s|projects?"
         r"|scholarships?|studentships?|researchers?|fellow\w*|residents?|residency)",
         r"doctorante?s?", r"doktorand\w*", r"promovend\w*", r"promotionsstelle\w*",
         r"dottorand[oaie]", r"doutorand[oa]s?", r"th[èe]ses? (?:cifre|de doctorat)", r"cifre",
-        r"(?:post|pre)[ -]?doc\w*",
+        r"(?:post|pre)[ -]?doc\w*", r"ph\.?d\.?[ -](?:stipendiat|studerende|student)\w*",
+        r"stipendiat\w*", r"doctorad[oa]s?", r"dout?ora(?:do|mento)s?", r"dottorat[oi]",
+        r"dokto(?:rant|rat)\w*", r"doctorand\w*", r"väitöskirja\w*", r"tohtorikoulutett\w*",
+        r"аспирант\w*", r"аспірант\w*", r"докторант\w*", r"υποψήφι\w+ διδάκτ\w+",
+        r"διδακτορικ\w*", r"דוקטורנט\w*",
     ),
     "volunteering": _any_of(
         r"(?:e-)?volunteer(?:s|ing)?", r"b[ée]n[ée]vol\w*", r"volunt[áa]ri\w*", r"ehrenamt\w*",
         r"vrijwillig\w*", r"frivillig\w*", r"service civique", r"freiwilliges \w+ jahr",
-        r"fsj\w*", r"bfd\w*", r"bundesfreiwilligendienst\w*", r"zivildienst\w*",
+        r"fsj\w*", r"bfd\w*", r"\w*freiwilligendienst\w*", r"zivildienst\w*", r"volontariato",
+        r"wolontari\w*", r"dobrovo[ľl]n[íi]\w*", r"volontir\w*", r"volonter\w*", r"önkéntes\w*",
+        r"vapaaehtoi\w*", r"gönüllü\w*", r"relawan\w*", r"sukarela\w*", r"voluntar",
+        r"tình nguyện\b.*", r"волонт[её]р\w*", r"добровол[её]?ц\w*", r"εθελοντ\w*", r"מתנדב\w*",
+        r"متطوع\w*", r"تطوع",
     ),
     "graduate": _any_of(
         r"(?:new|recent|fresh|young|university|college)[ -]grad(?:uate)?s?", r"graduates?",
@@ -124,10 +144,18 @@ _LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
         r"docto(?:ral|rat)\w*", r"rec[ée]m[ -]formad[oa]s?",
         r"reci[ée]n (?:graduad|titulad|egresad)[oa]s?",
         r"berufseinsteiger\w*", r"absolvent\w*", r"referendar\w*", r"neolaureat[oaie]",
-        r"startersfunctie", r"nyutexaminera\w*", r"nyuddanne\w*",
+        r"startersfunctie", r"nyutexaminera\w*", r"nyuddanne\w*", r"ny(?:utdanne|examinera)\w*",
+        # The first years of a journalist in Germany, and the French contract abroad.
+        r"volontariat(?: international)?", r"absolwent\w*", r"m[łl]odsz[yae]\w*", r"pripravnik\w*",
+        r"pályakezdő\w*", r"frissdiplom[áa]s\w*", r"vastavalmistun\w*", r"yeni mezun\w*",
+        r"lulusan baru", r"mới (?:ra trường|tốt nghiệp)", r"младш\w+", r"молодш\w+",
+        r"млад специалист", r"(?:без опыта|без досвіду)\b.*", r"выпускник\w*", r"випускник\w*",
+        r"απ[όο]φοιτ\w*", r"ללא ניסיון", r"حديث\w* التخرج",
     ),
     "unclear": _any_of(
-        r"students?", r"[ée]tudiant(?:e|s|es)?", r"estudantes?", r"campus",
+        r"students?", r"[ée]tudiant(?:e|s|es)?", r"estudantes?", r"estudiantes?", r"campus",
+        # Paid for years in Germany, and without pay in Sweden.
+        r"volont[äa]r\w*", r"opiskelija\w*",
         r"early[ -]talents?", r"fellows?(?:hips?)?", r"talent (?:pool|community)", r"academy",
         r"(?:master'?s?|bachelor'?s?)[ -]thesis", r"masterarbeit", r"abschlussarbeit\w*",
         r"spring weeks?", r"(?:insight|discovery|open|sneak peek)"
@@ -139,9 +167,12 @@ _LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
 }  # fmt: skip
 # Languages that put no space between words.
 _EAST_ASIAN: Final[Mapping[JobLevel, re.Pattern[str]]] = {
-    "internship": re.compile(r"インターン(?!ナ)|实习|實習|인턴"),
-    "student_job": re.compile(r"学生兼职|工讀生|学生アルバイト"),
-    "graduate": re.compile(r"新卒|校招|应届|應屆|管培生|신입"),
+    "internship": re.compile(r"インターン(?!ナ)|实习|實習|인턴|ฝึกงาน"),
+    "apprenticeship": re.compile(r"学徒|學徒|見習い|견습생|도제"),
+    "student_job": re.compile(r"学生兼职|工讀生|学生アルバイト|학생 ?아르바이트|พาร์ทไทม์นักศึกษา"),
+    "graduate": re.compile(r"新卒|校招|校园招聘|应届|應屆|管培生|儲備幹部|신입|จบใหม่"),
+    "doctoral": re.compile(r"博士(?:后|後|生|研究員|課程)|박사(?:후|과정)"),
+    "volunteering": re.compile(r"ボランティア|志愿者|志工|자원봉사|อาสาสมัคร"),
 }
 # A French contract for graduates abroad. In small letters it is a word like any other.
 _ABROAD: Final[Mapping[JobLevel, re.Pattern[str]]] = {

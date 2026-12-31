@@ -62,6 +62,14 @@ class SearchWordsTest(unittest.TestCase):
                     with self.subTest(word=word, language=language):
                         self.assertTrue(not fields or close & fields, f"{key}: {fields}")
 
+    def test_the_app_knows_nearly_every_word_itself(self) -> None:
+        """Else the jobs that a site finds with them would only fit by luck."""
+        for language in sorted(search_languages()):
+            words = [(key, word) for key in FIELDS for word in search_words(key, language)]
+            unknown = [word for _, word in words if fields_in(word).says_nothing]
+            with self.subTest(language=language):
+                self.assertLess(len(unknown) / len(words), 0.1, unknown)
+
     def test_words_of_a_language(self) -> None:
         """A language without words is asked for in English."""
         self.assertIn("infirmier", search_words("health_care", "fr")[0])

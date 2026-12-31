@@ -7,7 +7,7 @@ BY 4.0), with the names of the countries from the Unicode CLDR (Unicode License 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +22,11 @@ PLACES_FILE: Final = Path(__file__).resolve().parent.parent / "data" / "places.t
 # A province or a county is in a region: "Seine-et-Marne", "Kent".
 Kind = Literal["country", "region", "province", "town"]
 
-_LETTERS: Final = str.maketrans({"ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "đ": "d", "ı": "i"})
+_LETTERS: Final = str.maketrans({
+    "ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "đ": "d", "ı": "i",
+    # A keyboard has one apostrophe, and names are written with several: "Côte d’Ivoire".
+    **dict.fromkeys("’‘ʼʻ`´", "'"),
+})  # fmt: skip
 # Regions have such names, and texts mean something else with them.
 _ORDINARY_WORDS: Final = frozenset(
     re.findall(
@@ -76,6 +80,19 @@ class _World:
     three_letters: Mapping[str, str]
 
 
+def largest_first(places: Iterable[Place]) -> tuple[Place, ...]:
+    """
+    Every place once, the one with the most people first. Among places of the same size the larger
+    kind comes first, so that a text means the same place each time the app runs.
+    """
+    return tuple(
+        sorted(
+            set(places),
+            key=lambda place: (-place.people, _SIZES[place.kind], place.country, place.region),
+        )
+    )
+
+
 def _read_lines() -> Iterator[list[str]]:
     with PLACES_FILE.open(encoding="utf-8") as file:
         for line in file:
@@ -124,28 +141,28 @@ def _world() -> _World:
         if not is_province:
             people_in[country, region] = people_in.get((country, region), 0) + people
         place = Place(country, region, "province" if is_province else "town", people)
-        for key in {nfkd_key(name.lstrip("=")).translate(_LETTERS), *more[-1:]}:
-            for one in key.split("|"):
+        for key in {nfkd_key(name.lstrip("=")), *more[-1:]}:
+            for one in key.translate(_LETTERS).split("|"):
                 named.setdefault(one, []).append(place)
 
     regions: dict[str, dict[str, str]] = {}
     for country, region, (name, abbreviations, others) in heads:
         place = Place(country, region, "region", people_in.get((country, region), 1))
         regions.setdefault(country, {})[region] = name
-        for key in {place_key(name), *filter(None, others.split("|"))}:
+        for key in {place_key(name), *filter(None, others.translate(_LETTERS).split("|"))}:
             named.setdefault(key, []).append(place)
         for text in filter(None, abbreviations.split("|")):
             short.setdefault(text, []).append(place)
 
     _add_countries(named, short, people_in, abroad)
     by_size = {
-        key: tuple(sorted(set(places), key=lambda place: -place.people))
+        key: largest_first(places)
         for key, places in named.items()
         if key not in _ORDINARY_WORDS
     }
     return _World(
         named=by_size,
-        short={key: tuple(sorted(set(p), key=lambda one: -one.people)) for key, p in short.items()},
+        short={key: largest_first(places) for key, places in short.items()},
         regions={
             code: dict(sorted(names.items(), key=lambda item: place_key(item[1])))
             for code, names in regions.items()
@@ -161,7 +178,7 @@ def places_named(text: str) -> tuple[Place, ...]:
     short, named = world.short.get(name.replace(".", ""), ()), world.named.get(place_key(name), ())
     if not (short and named):
         return short or named
-    return tuple(sorted({*short, *named}, key=lambda place: -place.people))
+    return largest_first((*short, *named))
 
 
 def region_names(country: str) -> list[str]:

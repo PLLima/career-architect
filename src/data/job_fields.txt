@@ -5,7 +5,11 @@
 # job:   what somebody does, which counts more than anything else in the title: "accountant*"
 # area:  what the work is about, which counts when no job is named: "accounting"
 # hint:  counts only when nothing else does: "pricing"
-# cjk:   Japanese, Chinese and Korean words, which are found anywhere in a title
+# world: words of the languages with the fewest entries, which count like an area. Most are from
+#        src/data/search_words.tsv
+# world_hint: such words that mean something else in another language
+# cjk:   Japanese, Chinese, Korean and Thai words, which are found anywhere in a title. A longer one
+#        hides those that are in it, so an engineer for machines is none for software
 #
 # A word ends with * when more letters may follow, and begins with * when some may be before it.
 # (a|b) is one of these words. No accents, no capitals, and without small words such as "de".
@@ -49,8 +53,17 @@ area:
 hint:
   tech, technology, technologie, tecnologia, computing, applications, web, mobile, digital,
   (quantitative|trading|quant) (develop*|engineer*)
+world:
+  مهندس برمجيات, مطور برامج, مبرمج, програмист*, programmør, προγραμματιστ*, ohjelmoija,
+  מפתח תוכנה, programer, szoftverfejleszto, программист*, yazılım muhendisi, programcı,
+  програміст*, lap trinh vien, phan mem, разработчик*, тестировщик*, системныи аналитик*,
+  розробник*, разработчик на софтуер*, مطور ويب, מפתחת, ky su phan mem, dezvoltator,
+  razvojni inzenjer, yazılımcı, yazılım uzmanı
+world_hint:
+  informatico, informatyk
 cjk:
-  ソフトウェア, プログラマ, 软件, 開発エンジニア, 前端, 后端, 開發, 软件工程师, 軟體, 소프트웨어, 개발자
+  ソフトウェア, プログラマ, 软件, 開発エンジニア, 前端, 后端, 開發, 软件工程师, 軟體, 소프트웨어, 개발자, ソフトウェアエンジニア, プログラマー, システムエンジニア,
+  소프트웨어 엔지니어, 프로그래머, โปรแกรมเมอร์, 开发工程师, 程序员, 軟體工程師, 程式設計師, นักพัฒนาซอฟต์แวร์
 cjk_hint:
   エンジニア, 工程师
 
@@ -75,8 +88,14 @@ area:
   bi
 hint:
   insights
+world:
+  محلل بيانات, مهندس بيانات, анализатор данн*, datovy analytik, dataanalytiker,
+  αναλυτησ δεδομεν*, אנליסט נתונים, analiticar podataka, adatelemzo, analityk danych,
+  analist date, аналитик данных*, veri analisti, veri muhendisi, аналітик даних*,
+  phan tich du lieu
 cjk:
-  データ, 数据, 數據, 데이터
+  データ, 数据, 數據, 데이터, データアナリスト, データエンジニア, データサイエンティスト, 데이터 분석가, 데이터 엔지니어, วิเคราะห์ข้อมูล, 数据分析师,
+  数据工程师, 資料分析師, 資料工程師
 
 = machine_learning | Machine Learning and AI | Computers and Data
 job:
@@ -96,6 +115,7 @@ job:
   mlops engineer*, mlops, prompt engineer*
 area:
   machine learning, deep learning, reinforcement learning, computer vision, vision ordinateur,
+  solution* (ia|ai),
   visao computacional, natural language, nlp, llm*, genai, generative ai, gen ai, ia generative,
   ia generativa, ia agentique, agentic, apprentissage (automatique|profond), aprendizado maquina,
   aprendizaje automatico, maschinelles lernen, kunstliche intelligenz, reseau* neurones, spatial
@@ -105,8 +125,15 @@ hint:
   ai, ia, ki, artificial intelligence, intelligence artificielle, inteligencia artificial,
   intelligenza artificiale, research engineer*, research scientist*,
   (foundation|language|large|world) model*
+world:
+  الذكاء الاصطناعي, تعلم الالة, изкуствен интелект*, strojove uceni, umela inteligence,
+  kunstig intelligens, τεχνητη νοημοσυ*, koneoppiminen, tekoaly, בינה מלאכותית,
+  umjetna inteligencija, gepi tanulas, kecerdasan buatan, maskinlæring,
+  kunstmatige intelligentie, sztuczna inteligencja, inteligenta artificiala, машинное обучени*,
+  umela inteligencia, maskininlarning, artificiell intelligens, yapay zeka, makine ogrenmesi,
+  штучнии інтелект*, tri tue nhan tao
 cjk:
-  機械学習, 机器学习, 算法, 人工智能, 머신러닝
+  機械学習, 机器学习, 算法, 人工智能, 머신러닝, 人工知能, 인공지능, ปัญญาประดิษฐ์, 算法工程师, 機器學習, 人工智慧, 演算法工程師
 
 = architecture | Systems, Cloud and IT Support | Computers and Data
 job:
@@ -151,8 +178,16 @@ area:
   telecom*, trading system*, erp, sap
 hint:
   infrastructure*, platform*, systems, network*, ti
+world:
+  مدير انظمة, دعم فني, شبكات, системен администратор*, spravce site, διαχειριστησ συστηματ*,
+  jarjestelmaasiantuntija, pilvipalvelut, מנהל מערכות מידע, sistem administrator, rendszergazda,
+  administrator de sistem, системныи администратор*, administrator systemov, molntjanster,
+  sistem yoneticisi, системнии адміністратор*, quan tri he thong
+world_hint:
+  bulut
 cjk:
-  インフラ, ネットワーク, 运维, 社内SE, 情シス
+  インフラ, ネットワーク, 运维, 社内SE, 情シス, インフラエンジニア, クラウド, 시스템 엔지니어, 클라우드, ผู้ดูแลระบบ, 运维工程师, 云计算, 系統工程師,
+  雲端
 
 = low_level | Embedded, Chips and Robotics | Computers and Data
 job:
@@ -179,6 +214,15 @@ area:
   electronique numerique, graphics, rendering, mecatronica
 hint:
   hardware, algorithm*, algorithme*, control system*
+world:
+  انظمة مدمجة, روبوتات, вградени систем*, robotika, ενσωματωμενα συστημα*,
+  sulautetut jarjestelmat, robotiikka, מערכות משובצות, ugradbeni sustavi, beagyazott rendszerek,
+  innebygde systemer, robotikk, robotyka, инженер программист микроконтроллеров*,
+  inbyggda system, gomulu yazılım, lap trinh nhung
+world_hint:
+  robot
+cjk:
+  組み込みエンジニア, IC設計, ファームウェア, ロボット, 임베디드, 펌웨어, 로봇, วิศวกรระบบฝังตัว, 嵌入式工程师, 芯片, 机器人, 韌體工程師, 機器人
 
 = security | Cybersecurity | Computers and Data
 job:
@@ -199,8 +243,15 @@ area:
   cyber security, cyber securite, cyber defense, cyber defence, trust security
 hint:
   security
+world:
+  الامن السيبراني, امن المعلومات, киберсигурност*, kyberneticka bezpecnost, it bezpecnost,
+  cybersikkerhed, it sikkerhed, κυβερνοασφαλε*, kyberturvallisuus, tietoturva, אבטחת מידע,
+  kiberneticka sigurnost, kiberbiztonsag, keamanan informasi, cybersikkerhet,
+  informasjonssikkerhet, informatiebeveiliging, cyberbezpieczenstwo, bezpieczenstwo it,
+  securitate cibernetica, информационная безопасност*, cybersakerhet, it sakerhet,
+  informationssakerhet, siber guvenlik, bilgi guvenligi, кібербезпек*
 cjk:
-  セキュリティ, 网络安全
+  セキュリティ, 网络安全, セキュリティエンジニア, 情報セキュリティ, 정보보안, 사이버보안, ความปลอดภัยทางไซเบอร์, 信息安全, 資安工程師, 資訊安全
 
 = games | Games | Computers and Data
 job:
@@ -215,8 +266,15 @@ job:
   desarrollador* videojuego*, videojuego*, spieleentwickl*, gamemaster*
 area:
   game*, gaming, jogos, animation 3d, spiele
+world:
+  مطور العاب, مصمم العاب, геим дизаинер*, vyvojar her, spiludvikler, αναπτυξη παιχνιδι*,
+  pelikehittaja, pelisuunnittelija, מפתח משחקים, razvoj igara, jatekfejleszto,
+  sviluppatore videogiochi, spillutvikler, spilldesigner, dezvoltator jocuri, разработчик игр,
+  vyvojar hier, spelutvecklare, speldesigner, oyun gelistirici, oyun tasarımcısı, розробник ігор
+world_hint:
+  hry, gry
 cjk:
-  ゲーム, 游戏, 게임
+  ゲーム, 游戏, 게임, ゲームプログラマー, ゲームデザイナー, 게임 개발, 게임 기획, พัฒนาเกม, 游戏开发, 游戏策划, 遊戲程式, 遊戲企劃
 
 = product | Product Management | Computers and Data
 job:
@@ -229,8 +287,12 @@ job:
   produkt manager*
 area:
   product, produto, produit, agile
+world:
+  مدير منتج, продуктов мениджър*, produktovy manazer, produktchef, tuotepaallikko, tuoteomistaja,
+  מנהל מוצר, termekmenedzser, produktsjef, produkteier, productmanager, kierownik produktu,
+  менеджер продукт*, produktagare, urun yoneticisi, quan ly san pham
 cjk:
-  プロダクトマネージャー, 产品经理
+  プロダクトマネージャー, 产品经理, 商品企画, 프로덕트 매니저, 상품기획, ผู้จัดการผลิตภัณฑ์, 產品經理
 
 = mechanical | Mechanical, Aerospace and Automotive Engineering | Engineering and Science
 job:
@@ -259,8 +321,17 @@ area:
   spacecraft, satellite*, powertrain, vehicle*
 hint:
   cad, mechanism*, design engineer*, flight, launch, space
+world:
+  مهندس ميكانيكا, ميكانيكا, машинен инженер*, strojni inzenyr, maskiningeniør, maskinmester,
+  μηχανολογοσ μηχανικ*, automocion, konetekniikka, koneinsinoori, מהנדס מכונות,
+  inzenjer strojarstva, gepeszmernok, mekanisk ingeniør, automovel, inginer mecanic,
+  инженер механик*, strojny inzinier, makine muhendisi, otomotiv, інженер механік*, ky su co khi,
+  инженер конструктор*, مهندس ميكانيكي
+world_hint:
+  konstrukter, teknik mesin
 cjk:
-  機械設計, 机械, 機構設計, 기계
+  機械設計, 机械, 機構設計, 기계, 機械エンジニア, 自動車, 기계 엔지니어, 기계설계, 자동차, วิศวกรเครื่องกล, 机械工程师, 车辆工程师, 机械设计,
+  機械工程師, 機構工程師
 
 = electrical | Electrical and Electronics Engineering | Engineering and Science
 job:
@@ -287,8 +358,14 @@ area:
   optique, power electronics, battery, signal processing, traitement signal, microelectronics
 hint:
   circuit*, sensor*, power, automation, automacao, automatizacion
+world:
+  مهندس كهرباء, مهندس الكترونيات, електроинженер*, stærkstrøm, ηλεκτρολογοσ μηχανικ*,
+  sahkoinsinoori, sahkotekniikka, genie electrique, מהנדס חשמל, villamosmernok, elkraft,
+  inzynier elektryk, automatyk, engenheiro eletrotecnico, inginer electric, инженер электрик*,
+  elektrik muhendisi, інженер електрик*, ky su đien
 cjk:
-  電気, 電子, 电气, 电子, 回路, 전기
+  電気, 電子, 电气, 电子, 回路, 전기, 電気設計, 電気エンジニア, 回路設計, 전기 엔지니어, 전자 엔지니어, วิศวกรไฟฟ้า, 电气工程师, 电子工程师,
+  電機工程師, 電子工程師
 
 = chemical | Chemistry and Process Engineering | Engineering and Science
 job:
@@ -311,8 +388,16 @@ area:
   materiais, materiales, process engineering, procede*, metallurg*, polymer*, petroleum
 hint:
   process, material*
+world:
+  مهندس كيميايي, كيميايي, химик*, chemik, kemiker, kemiingeniør, procesingeniør,
+  χημικοσ μηχανικ*, kemisti, prosessi insinoori, מהנדס כימיה, kemicar, vegyeszmernok,
+  analis kimia, kjemiker, prosessingeniør, chemicus, procestechnoloog, inzynier procesu,
+  inginer chimist, kemist, processingenjor, kemiingenjor, kimya muhendisi, kimyager, хімік*,
+  ky su hoa
+world_hint:
+  technolog, teknik kimia
 cjk:
-  化学, 化工
+  化学, 化工, 화학, 공정 엔지니어, วิศวกรเคมี, 化学工程师, 化学分析, 化學工程師, 製程工程師
 
 = energy_environment | Energy and Environment | Engineering and Science
 job:
@@ -342,8 +427,14 @@ area:
   dechets, ecolog*, medio ambiente, meio ambiente
 hint:
   power, green
+world:
+  مهندس بيية, طاقة متجددة, طاقة, екологи*, zivotni prostredi, ekologie, energetika, miljø,
+  vedvarende energi, bæredygtighed, περιβαλλ*, energias renovables, ymparisto, איכות הסביבה,
+  zastita okolisa, kornyezetvedelem, lingkungan, energi terbarukan, fornybar energi, bærekraft,
+  ochrona srodowiska, energetyka, эколог*, zivotne prostredie, hallbarhet, cevre muhendisi,
+  yenilenebilir enerji, enerji, екологі*, moi truong
 cjk:
-  エネルギー, 环境, 新能源, 環境
+  エネルギー, 环境, 新能源, 環境, 再生可能エネルギー, 환경, 신재생에너지, 에너지, สิ่งแวดล้อม, 环境工程师, 环保, 環境工程師, 環安衛, 能源
 
 = science | Science and Research | Engineering and Science
 job:
@@ -365,8 +456,12 @@ area:
   research*, recherche*, pesquisa, investigacion, forschung, ricerca, onderzoek, science*,
   scientific, physics, physique*, fisica, mathematics, mathematique*, geoscience*, economics,
   economie*, economia, laboratory research, r&d, rd, geomatique
+world:
+  باحث, مختبر, изследовател*, vyzkumny pracovnik, laborator, ερευνητ*, חוקר, istrazivac, kutato,
+  peneliti, naukowiec, cercetator, научныи сотрудник*, vyskumny pracovnik, arastırmacı,
+  laboratuvar, ar ge, науковии співробітник*, nghien cuu vien
 cjk:
-  研究, 연구
+  研究, 연구, 研究員, 研究開発, 연구원, 연구개발, 실험실, นักวิจัย, 研究员, 实验室, 實驗室
 hint:
   phd*
 
@@ -405,8 +500,13 @@ area:
   logistic*, logistik*, logistiek, supply chain, purchasing, procurement, achat*, achats, compras,
   acquisti, warehouse*, transport*, supply, entrepot*, lager*, approvisionnement*, import*,
   distribution, shipping, freight, inventory
+world:
+  لوجستيات, امين مستودع, مشتريات, логистик*, nakupci, indkøber, αποθη*, almacen, logistiikka,
+  ostaja, logistique, לוגיסטיקה, skladistar, logisztika, gudang, innkjøper, zakupy, armazem,
+  логист*, lojistik, satın alma, логістик*, кладовщик*, грузчик*, комплектовщик*, комірник*,
+  складски работник*, امين مخزن, מחסנאי, thu kho, gestionar depozit, skladisni radnik, depocu
 cjk:
-  物流, 倉庫, 仓库, 購買, 調達, 采购, 供应链, 供應鏈, ピッキング, 물류
+  物流, 倉庫, 仓库, 購買, 調達, 采购, 供应链, 供應鏈, ピッキング, 물류, 창고, 구매, คลังสินค้า, 倉管, 採購
 
 = civil | Construction and Civil Engineering | Building, Making and Moving
 job:
@@ -450,8 +550,16 @@ area:
   bouw*, geotechnical, geotechnique, infrastructure transport*, bygg, byggeri, budowa, budowlan*
 hint:
   structure*, site*
+world:
+  مهندس مدني, بناء, مشرف موقع, строителен инженер*, stavebni inzenyr, zednik, bygningsingeniør,
+  πολιτικοσ μηχανικ*, tyonjohtaja, מהנדס אזרחי, građevinski inzenjer, epitomernok, konstruksi,
+  pengawas proyek, byggingeniør, anleggsleder, inginer constructii, инженер строител*,
+  byggingenjor, insaat muhendisi, santiye sefi, insaat, інженер будівельник*, ky su xay dung,
+  прораб*, строитель*, מנהל עבודה, epitesvezeto, santier, santiye muhendisi
+world_hint:
+  teknik sipil
 cjk:
-  施工管理, 建築, 土木, 施工, 建筑, 건설, 工事
+  施工管理, 建築, 土木, 施工, 建筑, 건설, 工事, 建設, 토목, 현장소장, วิศวกรโยธา, 土木工程师, 施工员, 建筑工程, 土木工程師, 工地主任, 營造, 건축기사
 
 = manufacturing | Manufacturing and Quality | Building, Making and Moving
 job:
@@ -506,8 +614,18 @@ area:
   machining, tooling, welding
 hint:
   industry, plant*
+world:
+  عامل انتاج, مراقبة الجودة, تصنيع, оператор производств*, operator vyroby, delnik,
+  εργατησ παραγωγ*, koneenkayttaja, עובד ייצור, radnik u proizvodnji, gyartosori operator,
+  operator produksi, operaio, maskinoperator, uretim elemanı, uretim muhendisi,
+  оператор виробництв*, cong nhan san xuat, технолог*, рабоч*, оператор верстатів*, cong nhan,
+  gepkezelo, uretim operatoru, сварщик*, зварювальник*, заварчик*, tho han, svarec, hegeszto,
+  sudor, zavarivac, kaynakcı, ηλεκτροσυγκολλητ*, juru las
+world_hint:
+  kvalita, kvalitet, operatør, laatu, produksi, kwaliteit, kalite
 cjk:
-  製造, 生産, 品質, 工場, 质量, 生产, 制造, 工艺, 生產, 생산, 품질
+  製造, 生産, 品質, 工場, 质量, 生产, 制造, 工艺, 生產, 생산, 품질, 品質管理, 生産管理, 생산직, 품질관리, 제조, พนักงานฝ่ายผลิต, 生产操作工,
+  质量工程师, 生产管理, 作業員, 品管, 生產管理, 焊工, ช่างเชื่อม, 溶接工, 용접
 
 = trades | Skilled Trades and Maintenance | Building, Making and Moving
 job:
@@ -550,8 +668,16 @@ area:
   plumbing, plomberie, carpentry, menuiserie, electricite, reparation*, installation*
 hint:
   repairs, technician*, technicien*, techniker*
+world:
+  كهربايي, فني صيانة, سباك, електротехник*, udrzbar, ηλεκτρολογ*, huoltoasentaja, mekaanikko,
+  חשמלאי, elektricar, villanyszerelo, teknisi listrik, электрик*, elektrikci, bakım teknisyeni,
+  tesisatcı, електрик*, tho đien, слесарь*, сантехник*, электромонтер*, لحام, רתך, שרברב,
+  υδραυλικ*, instalater, elektrik teknisyeni
+world_hint:
+  teknisi, mekanik
 cjk:
-  メンテナンス, 保全, 设备, 维修, 整備, 技工, 电工, 焊工, 정비
+  メンテナンス, 保全, 设备, 维修, 整備, 技工, 电工, 정비, 電気工事士, 設備保全, 整備士, 전기기사, 설비 유지보수, 정비사, ช่างไฟฟ้า, 维修技术员,
+  机修工, 水電工, 維修技術員, 設備工程師, ช่างซ่อมบำรุง, 용접사, 배관공
 
 = agriculture_animals | Farming, Nature and Animals | Building, Making and Moving
 job:
@@ -585,8 +711,14 @@ area:
   veterinary, agroalimentaire*
 hint:
   nature, rural*, food industry
+world:
+  زراعة, طبيب بيطري, بستاني, земедели*, zemedelstvi, zahradnik, landbrug, dyrlæge, γεωπον*,
+  maatalous, elainlaakari, puutarhuri, חקלאות, poljoprivreda, mezogazdasag, pertanian,
+  dokter hewan, tukang kebun, landbruk, veterinær, rolnictwo, weterynarz, агроном*,
+  polnohospodarstvo, lantbruk, ziraat, veteriner, bahcıvan, nong nghiep, ветеринар*,
+  ветеринарныи врач*, וטרינר, κτηνιατρ*, bac si thu y, veterinar, allatorvos, medic veterinar
 cjk:
-  農業, 农业, 動物, 畜牧
+  農業, 农业, 動物, 畜牧, 造園, 농업, 조경, เกษตร, 兽医, 园林, 獸醫, 園藝, สัตวแพทย์
 
 = driving | Driving, Aviation and Shipping | Building, Making and Moving
 job:
@@ -616,8 +748,14 @@ area:
   delivery driver, luftfahrt, airline, seefahrt, rail operations
 hint:
   fleet, vehicles, captain*, capitaine*
+world:
+  سايق, سايق شاحنة, طيار, шофьор*, kuryr, chauffør, οδηγ*, kuorma autonkuljettaja, lentaja, נהג,
+  vozac, sopir, kurir, sjafør, lastebilsjafør, sofer, водител*, forare, kurye, воді*, lai xe,
+  курьер*, кур єр*, tai xe
+world_hint:
+  conducteur, condutor
 cjk:
-  ドライバー, 運転, 司机, 配送, 기사, 運轉
+  ドライバー, 運転, 司机, 配送, 기사, 運轉, 運転手, パイロット, 운전기사, 배송, 조종사, พนักงานขับรถ, 货车司机, 飞行员, 司機, 送貨員, 機師
 
 = quant | Quantitative Finance | Money and Business
 job:
@@ -641,6 +779,13 @@ area:
   mercado* financiero*, capital market*, hedge fund*, mercado capitais, mercados capitales
 hint:
   front office, equity, equities, fixed income, commodit*, macro, crypto, pricing
+world:
+  محلل كمي, متداول, количествен анализатор*, kvantitativni analytik, kvantitativ analytiker,
+  analista cuantitativo, kvantitatiivinen analyytikko, אנליסט כמותי, kvantitativni analiticar,
+  kvantitativ elemzo, analityk ilosciowy, analist cantitativ, количественныи аналитик*,
+  kvantitativny analytik, kantitatif analist, кількіснии аналітик*, phan tich đinh luong
+cjk:
+  クオンツ, トレーダー, 퀀트, 트레이더, นักวิเคราะห์เชิงปริมาณ, 量化分析, 交易员, 交易員
 
 = finance | Finance, Accounting and Tax | Money and Business
 job:
@@ -674,8 +819,14 @@ area:
   comptabilite, contabilidade, contabilidad, contabilita, tax, taxation, fiscal*, fiscalite,
   steuer*, audit*, treasury, tresorerie, tesouraria, tesoreria, payroll, paie, controlling,
   controle gestion, financas, finanzas
+world:
+  محاسب, مالية, مدقق حسابات, счетоводител*, økonomi, λογιστ*, taloushallinto, רואה חשבון,
+  racunovođa, akuntan, økonom, financieel medewerker, finanse, бухгалтер*, uctovnik, finans,
+  mali musavir, ke toan, экономист*, رييس حسابات, מנהלת חשבונות
+world_hint:
+  dane, revisor, pajak, podatki
 cjk:
-  経理, 財務, 会计, 会計, 财务, 監査, 税務, 审计, 회계, 재무
+  経理, 財務, 会计, 会計, 财务, 監査, 税務, 审计, 회계, 재무, 세무, บัญชี, 税务, 會計, 稅務
 
 = banking_investment | Banking and Investment | Money and Business
 job:
@@ -713,8 +864,14 @@ area:
   fintech, risk*, risque*, risco*, riesgo*, corporate finance, esg invest*
 hint:
   fund, funds, securities
+world:
+  بنك, محلل مالي, استثمار, банк*, financni analytik, investice, finansanalytiker, investering,
+  τραπε*, pankki, rahoitus, בנק, analis keuangan, investasi, investimenti, financieel analist,
+  investeringen, analityk finansowy, inwestycje, банк, finansal analist, yatırım, ngan hang
+world_hint:
+  sijoitus
 cjk:
-  銀行, 银行, 投资, 投資, 证券, 證券, 理财, 理財, 支行, 财富管理, 은행
+  銀行, 银行, 投资, 投資, 证券, 證券, 理财, 理財, 支行, 财富管理, 은행, 金融アナリスト, 금융 분석가, 투자, ธนาคาร, 金融分析师, 金融分析
 
 = insurance | Insurance | Money and Business
 job:
@@ -731,8 +888,15 @@ job:
   acceptant*, forsikring*, forsakring*
 area:
   assurance*, reassurance, seguro*, reaseguro*, versicherung*, claims, actuarial, sinistre*
+world:
+  تامين, застрахован*, pojistovna, likvidator pojistnych udalosti, skadebehandler, aktuar,
+  vakuutus, korvauskasittelija, ביטוח, osiguranje, biztositas, asuransi, ubezpieczenia,
+  likwidator szkod, asigurari, страховани*, poistovnictvo, skadereglerare, sigorta, hasar uzmanı,
+  страхуванн*, bao hiem
+world_hint:
+  klaim
 cjk:
-  保険, 保险, 財險, 财险, 寿险, 理赔, 核保, 查勘, 定损, 보험
+  保険, 保险, 財險, 财险, 寿险, 理赔, 核保, 查勘, 定损, 보험, 損害保険, 손해사정, ประกันภัย, 精算, 保險, 理賠
 
 = consulting | Consulting and Strategy | Money and Business
 job:
@@ -755,8 +919,13 @@ area:
   operations
 hint:
   advisory, conseil
+world:
+  استراتيجية, консултант*, консультант*
+world_hint:
+  konzultant, poradce, konsultan, konsultant, doradca, strateji, مستشار, συμβουλ*, יועץ,
+  tanacsado, danısman
 cjk:
-  コンサルタント, 咨询, 컨설턴트
+  コンサルタント, 咨询, 컨설턴트, 経営企画, 경영전략, ที่ปรึกษา, 咨询顾问, 顧問
 
 = project | Project Management | Money and Business
 job:
@@ -778,8 +947,14 @@ area:
   project*, projet*, projeto*, proyecto*, projekt*, progett*, pmo
 hint:
   delivery
+world:
+  مدير مشروع, منسق مشاريع, ръководител проект*, מנהל פרויקטים, prosjektkoordinator,
+  manager de proiect, руководитель проект*, proje yoneticisi, менеджер проєктів*
+world_hint:
+  koordinator proyek, proje koordinatoru
 cjk:
-  プロジェクトマネージャー, 项目经理, 项目管理, 项目主管, 専案
+  プロジェクトマネージャー, 项目经理, 项目管理, 项目主管, 専案, プロジェクト管理, 프로젝트 매니저, 프로젝트 관리, ผู้จัดการโครงการ, 项目专员, 專案經理,
+  專案管理
 
 = administration | Administration and Operations | Money and Business
 job:
@@ -816,8 +991,17 @@ area:
   secretariat, business administration, operations, operation*, operac*, operaciones, back office
 hint:
   assistant direction
+world:
+  مساعد اداري, موظف استقبال, سكرتير, административен асистент*, asistentka, recepcni,
+  kontorassistent, γραμματε*, toimistotyontekija, vastaanottovirkailija, מזכירה,
+  irodai asszisztens, resepsionis, administrasjon, recepcjonista, rececionista, офис менеджер*,
+  idari isler, sekreter, resepsiyonist, офіс менеджер*, hanh chinh van phong, секретарь*,
+  делопроизводитель*, секретар*, سكرتيرة, פקיד, thu ky, titkarno, toimistosihteeri, sekretær,
+  buro elemanı
+world_hint:
+  accueil, staf administrasi, admin, kontor
 cjk:
-  事務, 総務, 秘書, 行政, 受付, 文员, 前台, 接待员, 运营, 사무
+  事務, 総務, 秘書, 行政, 受付, 文员, 前台, 接待员, 运营, 사무, 一般事務, 사무보조, 비서, 총무, ธุรการ, 行政助理, 櫃檯
 
 = hr | People and Recruiting | Money and Business
 job:
@@ -848,8 +1032,16 @@ area:
   recrutamento, reclutamiento, personalwesen, personnel
 hint:
   people, culture
+world:
+  موارد بشرية, توظيف, човешки ресурс*, personalista, løn, ανθρωπινο δυναμι*, nomina,
+  henkilostohallinto, rekrytoija, palkanlaskija, משאבי אנוש, ljudski resursi, rekrutmen,
+  paghe e contributi, lønn, rekruter, folha de pagamento, resurse umane, менеджер по персоналу*,
+  ludske zdroje, lonespecialist, insan kaynakları, ise alım, bordro, рекрутер*, nhan su,
+  специалист по кадрам*, tuyen dung, specjalista ds kadr, personalistka, toborzo, rekrytointi
+world_hint:
+  hrd, kadry
 cjk:
-  人事, 採用担当, 招聘, 人力资源, HRBP, 인사, 労務
+  人事, 採用担当, 招聘, 人力资源, HRBP, 인사, 労務, 채용, 급여, ทรัพยากรบุคคล, 招聘专员, 薪酬, 人力資源, 招募, 薪資
 
 = legal | Law and Compliance | Money and Business
 job:
@@ -876,8 +1068,11 @@ area:
   giuridic*
 hint:
   contract*, policy
+world:
+  محامي, قانوني, امتثال, юрист*, δικηγορ*, cumplimiento, lakimies, asianajaja, עורך דין, jogasz,
+  pengacara, hukum, avukat, hukuk, phap ly, адвокат*, нотариус*, luat su, ugyved, odvjetnik
 cjk:
-  法務, 法务, 弁護士, 律师, 법무
+  法務, 法务, 弁護士, 律师, 법무, コンプライアンス, 변호사, 컴플라이언스, กฎหมาย, 合规, 律師, 法遵, ทนายความ
 
 = real_estate | Real Estate and Facilities | Money and Business
 job:
@@ -902,8 +1097,12 @@ job:
 area:
   immobilier*, imobiliari*, inmobiliari*, immobiliar*, property, facilities, facility, workplace,
   housing, leasing
+world:
+  عقارات, ادارة مرافق, недвижими имот*, spravce nemovitosti, vicevært, ακινη*, isannoitsija,
+  נדל"ן, nekretnine, ingatlan, properti, agen properti, vaktmester, facilitair, imobiliare,
+  недвижимост*, gayrimenkul, emlak danısmanı, tesis yonetimi, нерухоміст*, bat đong san
 cjk:
-  不動産, 房地产, 物业
+  不動産, 房地产, 物业, ビル管理, マンション管理, 부동산, 시설관리, อสังหาริมทรัพย์, 物业管理, 不動產, 物業管理
 
 = sales | Sales and Business Development | Selling and Service
 job:
@@ -943,8 +1142,14 @@ area:
   export*
 hint:
   revenue, growth, accounts
+world:
+  myyja, مندوب مبيعات, مبيعات, تطوير اعمال, продажб*, prodej, sælger, salg, πωλητ*, איש מכירות,
+  prodajni predstavnik, penjualan, agente di commercio, vanzari, менеджер по продажам*,
+  obchodny zastupca, forsaljning, satıs temsilcisi, satıs, is gelistirme, менеджер з продажу*,
+  nhan vien kinh doanh, торговыи представитель*, търговски представител*, נציג מכירות, πωλησε*
 cjk:
-  営業, 销售, 業務代表, 业务员, 业务代表, 客户经理, 渠道, 市场拓展, 城市经理, 영업, セールス
+  営業, 销售, 業務代表, 业务员, 业务代表, 客户经理, 渠道, 市场拓展, 城市经理, 영업, セールス, 法人営業, 事業開発, 영업관리, 사업개발, พนักงานขาย,
+  商务拓展, 客戶經理
 
 = marketing | Marketing and Communication | Selling and Service
 job:
@@ -982,13 +1187,19 @@ job:
   eventmanager*, marknads*, markedsforing*, kommunikator*, kommunikations*, kommunikasjons*,
   markkinointi*
 area:
-  marketing, communication*, comunicacao, comunicacion, comunicazione, kommunikation*, branding,
+  marketing, communication*, comunicacao, comunicacion, comunicazione, kommunikation*, redes
+  (sociales|sociais), branding,
   brand, advertising, publicite, publicidade, publicidad, evenementiel*, event*, eventos, content,
   contenu*, public relations, ecommerce, e commerce, crm, growth
 hint:
   social, media, campaign*, brand, brands, branded
+world:
+  تسويق, علاقات عامة, تواصل اجتماعي, маркетинг*, komunikace, viestinta, שיווק, pemasaran,
+  markedsføring, kommunikasjon, sosiale medier, komunikacja, redes sociais, маркетолог*,
+  pazarlama, iletisim, sosyal medya, redes (sociales|sociais), smm специалист*, μαρκετιν*,
+  tiep thi, specjalista ds marketingu, marketingovy specialista, marketinges
 cjk:
-  マーケティング, 市场营销, 市场专员, 市场经理, 品牌, 广告, 広報, 마케팅
+  マーケティング, SNS運用, 市场营销, 市场专员, 市场经理, 品牌, 广告, 広報, 마케팅, 홍보, 소셜미디어, การตลาด, 新媒体运营, 行銷, 公關, 社群
 
 = customer_service | Customer Service | Selling and Service
 job:
@@ -1018,8 +1229,13 @@ area:
   client*, support client*, call*
 hint:
   support, service
+world:
+  خدمة العملاء, مركز اتصال, обслужване на клиент*, pece o zakazniky, kundesupport,
+  εξυπηρετηση πελατ*, asiakaspalvelija, שירות לקוחות, korisnicka podrska, ugyfelszolgalat,
+  layanan pelanggan, kundebehandler, obsługa klienta, konsultant telefoniczny, служба поддержк*,
+  musteri hizmetleri, cagrı merkezi, підтримка клієнтів*, cham soc khach hang
 cjk:
-  カスタマーサポート, カスタマーサクセス, 客服, コールセンター, 고객
+  カスタマーサポート, カスタマーサクセス, 客服, コールセンター, 고객, 고객상담, 고객지원, 콜센터, บริการลูกค้า, 呼叫中心, 客服中心
 
 = retail | Shops and Retail | Selling and Service
 job:
@@ -1051,8 +1267,16 @@ job:
 area:
   retail, store*, shop*, boutique*, loja*, varejo, tienda*, commerce, comercio, handel*,
   merchandising, supermarket*, supermercado*, grocery
+world:
+  بايع, كاشير, مدير متجر, продавач*, pokladni, vedouci prodejny, πωλητησ καταστηματ*, kauppa,
+  מוכרן, pramuniaga, kierownik sklepu, vanzator, продавец*, predavac, satıs danısmanı, kasiyer,
+  magaza muduru, nhan vien ban hang, кассир*, касир*, מוכר בחנות, πωλητ*, ταμι*, thu ngan,
+  pokladnik, penztaros, casier, myyja, tezgahtar
+world_hint:
+  butik, kasir, toko
 cjk:
-  店長, 店員, 店舗, 販売, 接客, 店长, 店经理, 店员, 门店, 导购, 매장
+  店長, 店員, 店舗, 販売, 接客, 店长, 店经理, 店员, 门店, 导购, 매장, 販売員, レジ, 판매직, 매장관리, 캐셔, พนักงานขายหน้าร้าน, 門市人員,
+  收銀, แคชเชียร์
 
 = hospitality | Hotels, Restaurants and Travel | Selling and Service
 job:
@@ -1098,8 +1322,16 @@ area:
   culinary, housekeeping, gastronom*, ristorazione, hosteleria, hotelaria
 hint:
   guest*, beverage, cook*
+world:
+  طباخ, نادل, فندق, готвач*, kuchar, cisnik, tjener, μαγειρ*, טבח, kuhar, szakacs,
+  pelayan restoran, servitør, empregado de mesa, bucatar, повар*, ascı, garson, кухар*, đau bep,
+  официант*, горничн*, бармен*, офіціант*, сервитьор*, מלצר, ברמן, σερβιτορ*, phuc vu,
+  bep truong, servirka, casnik, pincer, ospatar, konobar, kypare, kat gorevlisi, komi
+world_hint:
+  koki, otel
 cjk:
-  ホテル, レストラン, キッチン, ホール, 清掃, 調理, 厨师, 餐饮, 酒店, 服务员, 咖啡师, 调茶师, 值班经理, 客房, 호텔, 주방, 바리스타
+  ウェイター, ウェイトレス, ホールスタッフ, ホテル, レストラン, キッチン, ホール, 清掃, 調理, 厨师, 餐饮, 酒店, 服务员, 咖啡师, 调茶师, 值班经理, 客房, 호텔, 주방, 바리스타, 調理師, ホールスタッフ,
+  요리사, 홀서빙, พ่อครัว, 廚師, 餐飲服務, 飯店, เชฟ, พนักงานเสิร์ฟ
 
 = life_sciences | Biology, Pharmacy and Medical Devices | Science and Health
 job:
@@ -1135,8 +1367,14 @@ area:
   bioinformatics, medical devices, dispositif* medica*, regulatory affairs, immunology
 hint:
   lab, medical*, assay*
+world:
+  احياء, ابحاث سريرية, биолог*, клинични изпитвани*, klinicky vyzkum, klinisk forskning, βιολογ*,
+  κλινικεσ μελετ*, kliininen tutkimus, ביולוג, מחקר קליני, klinicka istrazivanja,
+  klinikai kutatas, uji klinis, bioloog, badania kliniczne, клинические исследовани*,
+  klinicky vyskum, biyolog, klinik arastırma, біолог*, клінічні дослідженн*, sinh hoc,
+  nghien cuu lam sang
 cjk:
-  創薬, 医药, 医学, 临床, 生物, 臨床開発, 醫藥
+  創薬, 医药, 医学, 临床, 生物, 臨床開発, 醫藥, バイオ, 생명과학, 임상시험, 바이오, ชีววิทยา, วิจัยทางคลินิก, 临床研究, 医药研发, 生技
 
 = health_care | Hospitals and Health Care | Science and Health
 job:
@@ -1191,8 +1429,17 @@ area:
   gesundheit*, rehabilitation
 hint:
   care, patient*, clinical*
+world:
+  ممرض, طبيب, اخصايي علاج طبيعي, медицинска сестр*, fyzioterapeut, læge, fysioterapeut,
+  νοσηλευτ*, fysioterapeutti, אחות, perawat, dokter, fisioterapis, fizjoterapeuta, медсестр*, медицинск* сестр*,
+  fizyoterapist, đieu duong, врач*, врач терапевт*, медбрат*, фельдшер*, фармацевт*, провизор*,
+  стоматолог*, hekim, eczacı, صيدلي, רופא משפחה, רוקח, אח מוסמך, γιατρ*, φαρμακοποι*, лікар*,
+  медична сестр*, лекар*, bac si, duoc si, gyogyszeresz, lijecnik
+world_hint:
+  doktor
 cjk:
-  看護, 医師, 薬剤師, 理学療法士, 护士, 医生, 介護, 간호, 의사, 歯科
+  看護, 医師, 薬剤師, 理学療法士, 护士, 医生, 介護, 간호, 의사, 歯科, 看護師, 간호사, 물리치료사, พยาบาล, 康复治疗师, 護理師, 醫師, 物理治療師,
+  แพทย์, ทันตแพทย์, เภสัชกร, 약사, 药剂师, 藥師
 
 = social_care | Social Work and Care | Science and Health
 job:
@@ -1229,8 +1476,16 @@ area:
   handicap, childcare, petite enfance, care home, fundraising, insertion, assistenza
 hint:
   community, volunteer*, impact
+world:
+  اخصايي اجتماعي, مقدم رعاية, حضانة, социален работник*, pecovatel, osetrovatel, pædagog,
+  κοινωνικοσ λειτουργ*, sosiaalityontekija, educateur, עובד סוציאלי, socijalni radnik,
+  szocialis munkas, pekerja sosial, pengasuh, miljøterapeut, kinderopvang, pracownik socjalny,
+  auxiliar de acao educativa, социальныи работник*, sosyal hizmet uzmanı, bakıcı, cocuk gelisimi,
+  соціальнии працівник*, cong tac xa hoi, психолог*, няня*, sosiaaliohjaaja
+world_hint:
+  ohjaaja
 cjk:
-  福祉, 保育, 社工, 복지
+  福祉, 保育, 社工, 복지, 保育士, 社会福祉士, 사회복지사, 요양보호사, นักสังคมสงเคราะห์, 护理员, 幼教, 照服員
 
 = education | Education and Training | People and Public Life
 job:
@@ -1269,8 +1524,15 @@ area:
   universite*, e learning, elearning, learning, academic, pedagog*, academy
 hint:
   teach*, students, campus
+world:
+  معلم, مدرب, مدرس, учител*, lærer, underviser, pædagogmedhjælper, εκπαιδευτικ*, kouluttaja,
+  מורה, dosen, pengajar, wykładowca, utbildare, egitmen, akademisyen, вчител*, giao vien,
+  lektor* jezyk*, преподаватель*, воспитатель*, викладач*, גננת, δασκαλ*, καθηγητ*, giang vien,
+  invatator
+world_hint:
+  guru
 cjk:
-  教師, 講師, 老师, 教师, 塾, 교사, 강사
+  教師, 講師, 老师, 教师, 塾, 교사, 강사, 塾講師, 교육, ครู, 培训师, 讲师, 補習班老師, อาจารย์
 
 = public_service | Public Service and Policy | People and Public Life
 job:
@@ -1305,6 +1567,17 @@ area:
   internationales, cooperation internationale, european affairs
 hint:
   public, regulation*, institution*
+world:
+  حكومة, قطاع عام, държавна администраци*, urednik, statni sprava, sagsbehandler, fuldmægtig,
+  δημοσιοσ τομε*, administracion publica, empleo publico, שירות הציבור, javna uprava,
+  kozigazgatas, pegawai pemerintah, cpns, pubblica amministrazione, concorso pubblico,
+  saksbehandler, overheid, urzad, administracja publiczna, administracao publica,
+  administratie publica, государственная служб*, statna sprava, handlaggare, utredare, memur,
+  belediye, державна служб*, hanh chinh cong
+world_hint:
+  kommune, kunta, hallinto, valtio, kommun, kamu
+cjk:
+  公務員, 自治体, 공무원, 공공기관, ข้าราชการ, 公务员, 事业单位, 公務人員, 約聘人員
 
 = protection | Security Guards, Police and Emergency Services | People and Public Life
 job:
@@ -1333,8 +1606,15 @@ area:
   fire safety
 hint:
   securite, seguranca, seguridad, sicurezza, safety, defence, defense
+world:
+  حارس امن, شرطة, اطفاء, охранител*, ostraha, bezpecnostni pracovnik, policie, politi, φυλακ*,
+  poliisi, palomies, מאבטח, zastitar, biztonsagi or, satpam, keamanan, vigilanza, polizia,
+  brannkonstabel, policja, agent de securitate, охранник*, straznik, guvenlik gorevlisi, itfaiye,
+  охоронец*, bao ve, strazny, agent paza
+world_hint:
+  vagt
 cjk:
-  警備, 保安
+  警備, 保安, 警備員, 消防, 警察, 경비원, 보안요원, 소방, รักษาความปลอดภัย, 警衛
 
 = design | Design and User Experience | Arts, Media and Design
 job:
@@ -1352,8 +1632,15 @@ area:
   ux, ui, ux/ui, ui/ux, user experience, user research, designer*
 hint:
   design, creative, creatif*, criativ*, creativ*
+world:
+  مصمم جرافيك, مصمم, مصمم تجربة المستخدم, графичен дизаинер*, γραφιστ*, graafinen suunnittelija,
+  מעצב גרפי, graficki dizajner, grafikus, desainer grafis, desainer, grafisch ontwerper,
+  графическии дизаинер*, grafik tasarımcı, tasarımcı, графічнии дизаинер*, thiet ke đo hoa,
+  дизаинер*, nha thiet ke, projektant graficzny
+world_hint:
+  grafik, muotoilija
 cjk:
-  デザイナー, 设计师, 디자이너
+  デザイナー, 设计师, 디자이너, グラフィックデザイナー, 그래픽 디자이너, นักออกแบบกราฟิก, 平面设计师, 平面設計, 設計師, นักออกแบบ
 
 = architecture_urban | Architecture and Urban Planning | Arts, Media and Design
 job:
@@ -1371,8 +1658,14 @@ area:
   architect, architects, architecte*, architekt*, architett*, arquitet*, arquitect*, architecture
   batiment*, architettura, urbanisme, urbanismo, urban, landscape, paysage*, amenagement*,
   architektur
+world:
+  مهندس معماري, مخطط مدن, مصمم داخلي, архитект*, bytovy navrhar, byplanlægger,
+  indretningsarkitekt, αρχιτεκτον*, interiorismo, arkkitehti, kaavoittaja, sisustussuunnittelija,
+  אדריכל, arhitekt, epitesz, arsitek, desain interior, perencana kota, arealplanlegger,
+  interiørarkitekt, arhitect, архитектор*, stadsplanerare, inredningsarkitekt, mimar,
+  sehir plancısı, ic mimar, архітектор*, kien truc su
 cjk:
-  意匠設計
+  意匠設計, 建築士, 建築設計, 건축가, 건축설계, สถาปนิก, 建筑师, 城市规划, 建築師, 都市計畫, 室內設計
 
 = sport_beauty | Sport, Beauty and Wellness | Arts, Media and Design
 job:
@@ -1398,8 +1691,14 @@ job:
 area:
   spa, spas, sport, sports, beauty, beaute, beleza, belleza, wellness, fitness, bien etre,
   esthetique, estetica, kosmetik, cosmetic*
+world:
+  مصفف شعر, خبيرة تجميل, مدرب لياقة, фризьор*, kadernik, kosmeticka, frisør, kosmetolog, træner,
+  κομμωτ*, kampaaja, kosmetologi, valmentaja, frizer, fodrasz, penata rambut, terapis kecantikan,
+  pelatih, hudpleier, coafor, парикмахер*, tranare, kuafor, guzellik uzmanı, antrenor, перукар*,
+  lam toc, косметолог*, тренер*, حلاق, coafeza
 cjk:
-  美容, トレーナー, 健身
+  美容, トレーナー, 健身, 美容師, エステティシャン, スポーツインストラクター, 미용사, 피부관리사, 트레이너, ช่างทำผม, 美发师, 美容师, 健身教练, 美髮師,
+  健身教練, ช่างเสริมสวย
 
 = media_writing | Writing, Media and Languages | Arts, Media and Design
 job:
@@ -1422,8 +1721,13 @@ area:
   languages, linguisti*, verlag, uitgeverij, documentation, technical documentation
 hint:
   story*, stories
+world:
+  صحفي, مترجم, محرر, журналист*, novinar, prekladatel, oversætter, redaktør, δημοσιογραφ*,
+  toimittaja, kaantaja, עיתונאי, ujsagiro, jurnalis, penerjemah, penulis konten, oversetter,
+  tłumacz, jurnalist, gazeteci, cevirmen, журналіст*, bien tap vien, переводчик*, редактор*,
+  перекладач*, מתרגם, μεταφραστ*, bien dich, fordito, traducator
 cjk:
-  編集, 翻訳, 编辑, 翻译, 記者, 번역, ライター
+  編集, 翻訳, 编辑, 翻译, 記者, 번역, ライター, 編集者, 기자, 에디터, นักข่าว, 记者, 翻譯, 編輯, นักแปล
 
 = arts | Film, Music, Arts and Culture | Arts, Media and Design
 job:
@@ -1457,11 +1761,17 @@ area:
   photographi*, entertainment, spectacle*, animation, studio
 hint:
   production studio, artistic, artistique*
+world:
+  فنان, مصور, متحف, фотограф*, muzeum, kunstner, φωτογραφ*, taiteilija, valokuvaaja, צלם, muvesz,
+  seniman, fotograaf, konstnar, sanatcı, muze, nhiep anh
+world_hint:
+  umelec, museo, artysta
 cjk:
-  映像, 音楽, 视频, 影视, 영상
+  映像, 音楽, 视频, 影视, 영상, アーティスト, カメラマン, 学芸員, 아티스트, 사진작가, 큐레이터, ช่างภาพ, 艺术家, 摄影师, 博物馆, 藝術, 攝影師, 博物館
 
 # Words that name no field. The common ones do not count in a text: every company has customers,
 # and every other one asks for a degree in physics or economics.
+
 = -
 job:
   driver (understanding|assist*|monitoring|software|behavio*), research analyst*, defense

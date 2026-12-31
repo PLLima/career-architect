@@ -93,6 +93,7 @@ The tests below have no result by hand yet. A program does what it can of each.
 - **Large wishes fill the room:** the same look found more than the 3,000 jobs that are kept. The view says so. A region or fewer days help.
 - **Recruitee** asks for a key of the employer from February 10, 2027. The lists of its 206 employers have to be tried again then.
 - **After an update that changes the words,** the first list after each start takes 5 to 9 seconds, until the next look.
+- **Languages:** the words of the fields and the kinds of jobs are checked in 31 languages with 477 frequent occupations. Most of the real titles that were read by hand were in English and French, so other languages have more gaps.
 - **Some words mislead:** Databricks counts as a tool in the jobs of Databricks itself, and "as Excel, but more powerful" as Excel.
 - **Copied pages** were tried with invented ones that are built like those of LinkedIn and Indeed, and with a real one of LinkedIn (DIG-14). A real one of Indeed is open.
 

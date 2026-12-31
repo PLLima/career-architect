@@ -8,7 +8,9 @@
       "Softwareentwickler:in (m/w/d)",
       "Desarrollador Web",
       "Technology Talent Community",
-      "ソフトウェアエンジニア"
+      "ソフトウェアエンジニア",
+      "Программист 1С",
+      "Phần mềm nhúng"
     ],
     "data": [
       "Stage - Ingénieur Data H/F",
@@ -34,7 +36,8 @@
       "Stage : Ingénieur(e) Réseaux H/F",
       "Azure Architect",
       "Technicien Support Informatique H/F",
-      "IT Support Specialist"
+      "IT Support Specialist",
+      "社内SE"
     ],
     "low_level": [
       "Stagiaire ingénieur systèmes embarqués",
@@ -45,7 +48,8 @@
     "security": [
       "Cybersecurity Engineer",
       "Penetration Tester",
-      "Analyste SOC H/F"
+      "Analyste SOC H/F",
+      "セキュリティエンジニア"
     ],
     "games": [
       "Senior Game Designer",
@@ -67,7 +71,10 @@
       "Assistant contrôle de gestion H/F",
       "Steuerberater (m/w/d)",
       "Contador Público",
-      "経理スタッフ"
+      "経理スタッフ",
+      "Бухгалтер",
+      "Λογιστής",
+      "Księgowa"
     ],
     "quant": [
       "Quantitative Trader Intern",
@@ -112,7 +119,10 @@
     "legal": [
       "Paralegal",
       "Juriste H/F",
-      "Rechtsanwalt (m/w/d)"
+      "Rechtsanwalt (m/w/d)",
+      "Юрист",
+      "Δικηγόρος",
+      "社内弁護士"
     ],
     "real_estate": [
       "Property Manager",
@@ -125,7 +135,11 @@
       "Außendienstmitarbeiter (m/w/d)",
       "Representante de Vendas",
       "大客户经理",
-      "渠道专员"
+      "渠道专员",
+      "Менеджер по продажам",
+      "Sælger på deltid",
+      "事業開発担当",
+      "Myyjä"
     ],
     "marketing": [
       "Product Marketing Intern",
@@ -134,7 +148,9 @@
       "Junior Social Creative",
       "Head of Social",
       "Chargé d'Études Quantitatives H/F",
-      "品牌专员"
+      "品牌专员",
+      "Analista de redes sociales",
+      "SNS運用"
     ],
     "customer_service": [
       "Customer Service Representative",
@@ -147,7 +163,9 @@
       "Vendeur H/F",
       "Cashier",
       "Butikssäljare",
-      "门店实习生"
+      "门店实习生",
+      "Кассир",
+      "Ταμίας καταστήματος"
     ],
     "hospitality": [
       "Barista",
@@ -157,7 +175,11 @@
       "Camarero/a",
       "Housekeeping Attendant",
       "星级咖啡师-学生兼职",
-      "调茶师"
+      "调茶师",
+      "Повар",
+      "Μάγειρας",
+      "Pincér",
+      "ウェイター"
     ],
     "mechanical": [
       "Mechanical Engineer",
@@ -167,7 +189,8 @@
     "electrical": [
       "Electrical Engineer",
       "Elektroingenieur (m/w/d)",
-      "電気設計"
+      "電気設計",
+      "วิศวกรไฟฟ้า"
     ],
     "civil": [
       "Civil Engineering Internship",
@@ -180,7 +203,8 @@
       "Soudeur H/F",
       "CNC Machinist",
       "Operador de Producción",
-      "Sicherheitsingenieur (m/w/d)"
+      "Sicherheitsingenieur (m/w/d)",
+      "Сварщик"
     ],
     "chemical": [
       "Process Chemical Engineer",
@@ -197,7 +221,10 @@
       "Kfz-Mechatroniker (m/w/d)",
       "Plombier H/F",
       "Maintenance Technician",
-      "维修技工"
+      "维修技工",
+      "Электрик 5 разряда",
+      "Údržbář strojů",
+      "Ηλεκτρολόγος"
     ],
     "architecture_urban": [
       "Architecte HMONP",
@@ -209,13 +236,18 @@
       "Acheteur H/F",
       "Lagermitarbeiter (m/w/d)",
       "Supply Chain Planner",
-      "供应链专员"
+      "供应链专员",
+      "Кладовщик",
+      "Υπάλληλος αποθήκης"
     ],
     "driving": [
       "Truck Driver",
       "Chauffeur Poids Lourd H/F",
       "Pilot, First Officer",
-      "Berufskraftfahrer (m/w/d)"
+      "Berufskraftfahrer (m/w/d)",
+      "Водитель категории B",
+      "Vozač viličara",
+      "Οδηγός διανομής"
     ],
     "life_sciences": [
       "Clinical Research Associate",
@@ -233,7 +265,12 @@
       "Medizinische/r Fachangestellte/r (m/w/d)",
       "Physiotherapist",
       "Enfermeiro",
-      "Blood Bank Technician"
+      "Blood Bank Technician",
+      "Νοσηλεύτρια",
+      "พยาบาล",
+      "Bác sĩ đa khoa",
+      "אחות",
+      "Медицинская сестра"
     ],
     "social_care": [
       "Social Worker",
@@ -242,14 +279,19 @@
       "Sozialpädagoge (m/w/d)",
       "Childminder",
       "Fundraising Officer",
-      "Food Bank Coordinator"
+      "Food Bank Coordinator",
+      "Социальный работник",
+      "Κοινωνικός λειτουργός"
     ],
     "education": [
       "Primary School Teacher",
       "Academic Counsellor",
       "Enseignant H/F",
       "Erzieher:in (m/w/d)",
-      "Profesor de Matemáticas"
+      "Profesor de Matemáticas",
+      "Учитель математики",
+      "Öğretmen",
+      "Δάσκαλος"
     ],
     "public_service": [
       "AI Policy Fellow",
@@ -399,6 +441,18 @@
     [
       "Cell Culture Media Scientist",
       "media_writing"
+    ],
+    [
+      "SAPシステムの運用サポート業務",
+      "sales"
+    ],
+    [
+      "Banco de Talentos - Auxiliar",
+      "banking_investment"
+    ],
+    [
+      "経営分析担当",
+      "data"
     ]
   ]
 }

@@ -25,7 +25,9 @@ from src.utils.latex_formatting import nfkd_key
 FIELDS_FILE: Final = Path(__file__).resolve().parent.parent / "data" / "job_fields.txt"
 
 _JOB, _AREA, _HINT = 3, 2, 1
-_STRENGTHS: Final[Mapping[str, int]] = {"job": _JOB, "area": _AREA, "hint": _HINT}
+_STRENGTHS: Final[Mapping[str, int]] = {
+    "job": _JOB, "area": _AREA, "hint": _HINT, "world": _AREA, "world_hint": _HINT,
+}  # fmt: skip
 _EAST_ASIAN_STRENGTHS: Final[Mapping[str, int]] = {"cjk": _JOB, "cjk_hint": _HINT}
 # The section of the words that name no field.
 _NO_FIELD: Final = "-"
@@ -45,7 +47,7 @@ _ENDINGS = re.compile(
     r"(?<=[a-z]{3})(?:\((?:n?e|euse|se|trice|rice|a|as|in|innen|ne|ere|re|iere)\)"
     r"|[/·.*:_-](?:n?e|r|euse|se|trice|rice|ere|re|iere|a|in|innen|ne)s?(?![\w/])|/-?in\b)"
 )
-_EAST_ASIAN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+_EAST_ASIAN = re.compile(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 # Between "AI" and "エンジニア", which are written without a space.
 _NEXT_SCRIPT = re.compile(
     rf"(?<=[a-zA-Z0-9+#])(?={_EAST_ASIAN.pattern})|(?<={_EAST_ASIAN.pattern})(?=[a-zA-Z])"
@@ -157,6 +159,11 @@ class _Words:
             start += len(entry.forms) if entry else 1
 
 
+def _in_one_form(text: str) -> str:
+    """A text whose words of two scripts are apart: "社内SE" is written with a space, too."""
+    return _NEXT_SCRIPT.sub(" ", unicodedata.normalize("NFKC", text))
+
+
 def _words_of(text: str) -> tuple[str, ...]:
     """The words of a text in the form of the data file, without the small ones."""
     plain = _ENDINGS.sub("", nfkd_key(text).replace("’", "'").replace("ß", "ss"))
@@ -207,7 +214,8 @@ def _all_words() -> _Words:
     east_asian: dict[str, tuple[str, int]] = {}
     for key, kind, words in _sections(FIELDS_FILE.read_text(encoding="utf-8")):
         if kind in _EAST_ASIAN_STRENGTHS:
-            east_asian |= {word: (key, _EAST_ASIAN_STRENGTHS[kind]) for word in words}
+            held_by = (key, _EAST_ASIAN_STRENGTHS[kind])
+            east_asian |= dict.fromkeys(map(_in_one_form, words), held_by)
             continue
         for forms in (forms for word in words for forms in _spelled_out(word)):
             if kind == "common":
@@ -243,10 +251,13 @@ class NamedFields:
 
 
 def _east_asian_fields(title: str) -> dict[str, int]:
-    """The fields in a title without spaces between its words."""
+    """The fields in a title without spaces between its words. A word in a longer one is none."""
+    known = _all_words().east_asian
+    words = [word for word in known if word in title]
     found: dict[str, int] = {}
-    for word, (key, strength) in _all_words().east_asian.items():
-        if word in title:
+    for word in words:
+        if not any(word in longer for longer in words if longer != word):
+            key, strength = known[word]
             found[key] = max(found.get(key, 0), strength)
     return found
 
@@ -265,7 +276,7 @@ def _counts_too(key: str, strength: int, first: str) -> bool:
 def fields_in(title: str) -> NamedFields:
     """The fields that a title names."""
     named: dict[str, int] = {}
-    title = _NEXT_SCRIPT.sub(" ", unicodedata.normalize("NFKC", title))
+    title = _in_one_form(title)
     for entry in _all_words().entries_in(_words_of(title)):
         for key, strength in entry.fields.items():
             named[key] = max(named.get(key, 0), strength)

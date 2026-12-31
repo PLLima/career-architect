@@ -12,7 +12,8 @@ from unittest.mock import patch
 from scripts import build_places
 from src.utils.country_names import COUNTRY_NAMES
 from src.utils.job_places import countries_of, is_remote, where_is
-from src.utils.places import PLACES_FILE, places_named, region_names
+from src.utils.job_terms import workplace_in
+from src.utils.places import PLACES_FILE, largest_first, places_named, region_names
 
 # A place as a site writes it, and "Country/Region" for each that it means.
 _WRITTEN = {
@@ -147,6 +148,21 @@ class WhereTest(unittest.TestCase):
             self.assertEqual(where_is([tied]), where_is([tied.replace("-", " ", 1)]))
             self.assertEqual(countries_of([tied]), ("France",))
 
+    def test_a_name_however_its_apostrophe_and_spaces_are_written(self) -> None:
+        """A keyboard has one apostrophe, a text has another, and an address of a page has none."""
+        for ivory_coast in ("Côte d'Ivoire", "Côte d’Ivoire", "COTE D`IVOIRE", "cote-d-ivoire"):
+            self.assertEqual(countries_of([ivory_coast]), ("Ivory Coast",))
+        self.assertEqual(countries_of(["new-zealand"]), ("New Zealand",))
+        self.assertEqual(countries_of(["Xi’an"]), countries_of(["Xi'an"]))
+
+    def test_the_same_answer_each_time(self) -> None:
+        """Places of the same size have a fixed order: the country first, and then its parts."""
+        monaco = [place.kind for place in places_named("Monaco")]
+        self.assertEqual(monaco[:2], ["country", "region"])
+        found = places_named("Peterborough")
+        self.assertEqual(largest_first(reversed(found)), found)
+        self.assertEqual([place.kind for place in found[:2]], ["province", "town"])
+
     def test_what_is_not_clear_says_nothing(self) -> None:
         """No country, instead of a wrong one."""
         for text in _UNCLEAR:
@@ -163,6 +179,16 @@ class WhereTest(unittest.TestCase):
         self.assertTrue(is_remote(["Paris"], "Remote"))
         self.assertTrue(is_remote(["Télétravail total"]))
         self.assertFalse(is_remote(["Paris"], "Hybrid"))
+        for remote in (
+            "Anywhere in the World", "Worldwide", "Praca zdalna", "Etätyö", "Удалённая работа",
+            "Віддалено", "Εξ αποστάσεως", "Uzaktan", "עבודה מהבית", "عن بعد", "フルリモート", "远程",
+            "재택근무", "ทำงานจากที่บ้าน", "Làm việc từ xa", "Thuiswerk", "Kerja jarak jauh",
+        ):  # fmt: skip
+            with self.subTest(remote):
+                self.assertTrue(is_remote([remote]))
+                self.assertEqual(workplace_in(remote), "remote")
+        for other in ("Worldwide Sales Manager", "Virtual Reality Developer"):
+            self.assertFalse(is_remote([other]))
 
 
 class RegionsTest(unittest.TestCase):

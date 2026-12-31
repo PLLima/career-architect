@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
 
+from src.utils.job_terms import is_remote_word
 from src.utils.places import (
     Place,
+    largest_first,
     name_of_country,
     place_key,
     places_named,
@@ -129,7 +131,7 @@ def _together(one: Iterable[Place], other: Sequence[Place]) -> tuple[Place, ...]
         for second in other
         if first.holds(second) or second.holds(first)
     }
-    return tuple(sorted(finer, key=lambda place: (-place.people, place.country, place.region)))
+    return largest_first(finer)
 
 
 def _among_words(text: str) -> _Unit | None:
@@ -185,6 +187,10 @@ def _unit_of(raw: str) -> _Unit | None:
     if not found:
         part = " ".join(_NUMBERS.sub(" ", _NO_PLACE.sub(" ", part)).split()).strip(" .-–")
         found = places_named(part)
+    if not found and "-" in part:
+        # As addresses of pages write it: "new-zealand", "cote-d-ivoire".
+        spaced = re.sub(r"\b([dl]) (?=\w)", r"\1'", part.replace("-", " "))
+        found = places_named(part.replace("-", " ")) or places_named(spaced)
     if found or not part:
         return _Unit(found, part)
     return _without_spaces(part) if _NO_SPACES.search(part) else _among_words(part)
@@ -340,4 +346,4 @@ def countries_of(places: Iterable[str]) -> tuple[str, ...]:
 
 def is_remote(places: Iterable[str], workplace: str = "") -> bool:
     """Whether a job can be done from anywhere, or from a whole country."""
-    return any(_REMOTE.search(text) for text in (*places, workplace))
+    return any(_REMOTE.search(text) or is_remote_word(text) for text in (*places, workplace))

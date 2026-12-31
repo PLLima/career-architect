@@ -100,6 +100,32 @@ def _named[T: str](forms: Mapping[T, re.Pattern[str]], text: str) -> Iterator[T]
 
 _DAYS = r"(?:\d|one|two|three|four|un|deux|trois|quatre|ein|zwei|drei|vier|uno|dos|tres)"
 _NOT_ALL = r"(?<!100 % )(?<!100% )"
+# "Remote" in the languages that have a word of their own for it, as `nfkd_key` writes them.
+_REMOTE_ABROAD: Final = re.compile(
+    r"\b(?:tele(?:trabajo|trabalho|lavoro)|da remoto|op afstand|vanuit huis|zdaln(?:a|ie|y|ej)"
+    r"|na dialku|na dalku|prace z domova|praca z domu|distansarbet\w*|distans|fjernarbe[ij]\w*"
+    r"|hjemmekontor|hjemmearbejde|thuiswerk\w*|etatyo\w*|tavmunka\w*|otthoni munkavegzes"
+    r"|munca de acasa|de la distanta|lucru de acasa|rad od kuce|rad na daljinu|uzaktan(?! egitim)"
+    r"|evden cal[ıi]sma|kerja jarak jauh|kerja dari rumah|(?:lam viec )?tu xa|lam viec tai nha"
+    r"|удаленн(?:о|ая работа)|дистанционн(?:о|а|ая) работа|от разстояние|работа от вкъщи"
+    r"|віддален(?:о|а робота)|дистанціина робота|απο αποσταση|εξ αποστασεωσ|τηλεργασια"
+    r"|מרחוק|עבודה מהבית|عن بعد|العمل من المنزل)\b"
+    rf"|{nfkd_key('リモート|在宅勤務|テレワーク|远程|遠端|遠距|在家办公|居家办公|재택|원격근무')}"
+    rf"|{nfkd_key('ทำงานจากที่บ้าน|ทำงานทางไกล')}"
+)
+# Said of a place, and something else in a longer text: "Worldwide Sales Manager".
+_ANYWHERE: Final = re.compile(
+    r"\W*(?:anywhere(?: in the world)?|worldwide|work from (?:home|anywhere)|wfh|home[ -]?office"
+    r"|home[ -]based|virtual)\W*"
+)
+
+
+def is_remote_word(text: str) -> bool:
+    """Whether a place or a label says that the work is done from anywhere, in any language."""
+    plain = nfkd_key(text)
+    return bool(_REMOTE_ABROAD.search(plain) or _ANYWHERE.fullmatch(plain))
+
+
 # Remote sensing and remote teams are something else, so a word alone counts only in a title.
 _WORKPLACE_IN_TEXT: Final[Mapping[Workplace, re.Pattern[str]]] = {
     "remote": _any_of(
@@ -132,7 +158,8 @@ _WORKPLACE_IN_LINE: Final[Mapping[Workplace, re.Pattern[str]]] = {
     "hybrid": _any_of(r"hybrid\w*", r"hibrid[oa]", r"flexible"),
     "remote": _any_of(
         r"remote(?! (?:sens|support|mon|pilot|control|contr|operat|diag))\w*", r"remot[oa]",
-        r"teletravail", r"home ?office", r"work from home", r"wfh", r"virtual", r"en remoto",
+        r"teletravail", r"home ?office(?! clerk)", r"work from home", r"wfh", r"en remoto",
+        r"virtual(?! (?:reality|machine|production|network|desktop|design|commission))",
     ),
     "on_site": _any_of(r"on[- _]?site", r"in[- ]person", r"in[- ]office", r"presencial"),
 }  # fmt: skip
@@ -140,7 +167,8 @@ _WORKPLACE_IN_LINE: Final[Mapping[Workplace, re.Pattern[str]]] = {
 
 def workplace_in(line: str) -> Workplace | None:
     """Where the work of a job is done, as a title, a place or a label of a list says it."""
-    return next(_named(_WORKPLACE_IN_LINE, nfkd_key(line)), None)
+    said = next(_named(_WORKPLACE_IN_LINE, nfkd_key(line)), None)
+    return said or ("remote" if is_remote_word(line) else None)
 
 
 # -- Contract and hours ---------------------------------------------------------------------------

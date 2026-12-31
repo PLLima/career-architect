@@ -388,6 +388,7 @@ export const studioTests = {
     await app.describeJob(JOB);
     await app.generate();
     await app.button(/^1\. Blueprint/).click();
+    await app.sees('TARGET MATCH', app.page.getByTestId('blueprint-markdown-preview'));
     const why = app.button(/^Model rationale:/);
     await why.first().hover();
     const reason = app.page.getByRole('tooltip');

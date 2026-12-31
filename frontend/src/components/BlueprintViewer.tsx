@@ -11,6 +11,7 @@ import {
   type InlineToken,
   parseBlueprintMarkdown,
 } from '../utils/blueprintMarkdown';
+import { BlueprintTag } from './BlueprintTag';
 
 interface BlueprintViewerProps {
   value: string;
@@ -44,7 +45,7 @@ function RationaleTooltip({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex cursor-help select-none items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-info transition-colors hover:bg-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+        className="inline-flex cursor-help select-none items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2 py-0.5 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent/50 hover:text-text-primary"
       >
         <HelpCircle className="h-3 w-3 shrink-0" />
         <span>{displayLabel}</span>
@@ -57,7 +58,7 @@ function RationaleTooltip({
           data-testid="blueprint-rationale-tooltip"
           className="absolute bottom-full right-0 z-30 mb-1.5 w-72 max-w-[min(22rem,75vw)] cursor-text select-text rounded-lg border border-border-subtle bg-surface-panel p-2.5 text-left text-[11px] font-normal leading-relaxed text-text-primary shadow-xl sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
         >
-          <span className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-info">
+          <span className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
             <Sparkles className="h-3 w-3 shrink-0" />
             Reasoner Rationale
           </span>
@@ -109,17 +110,9 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
       );
     }
     if (token.type === 'tag') {
-      const isTarget = token.variant === 'target';
       return (
-        <span
-          key={key}
-          className={`mx-1 inline-flex cursor-default select-none items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${
-            isTarget
-              ? 'border-emerald-500/35 bg-emerald-500/12 text-success'
-              : 'border-border-subtle bg-surface-elevated text-text-secondary'
-          }`}
-        >
-          {token.value}
+        <span key={key} className="mx-1">
+          <BlueprintTag variant={token.variant} />
         </span>
       );
     }

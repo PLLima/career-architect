@@ -2,12 +2,14 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  CircleX,
   Terminal,
   Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { CompileResponse } from '../api/types';
 import { countOf } from '../utils/countOf';
+import { Pill } from './ui/Pill';
 
 interface DiagnosticsDrawerProps {
   compileResult: CompileResponse | null;
@@ -39,6 +41,7 @@ export function DiagnosticsDrawer({
 
   const errorCount = compileResult?.diagnostics.length ?? 0;
   const hasOverflow = Boolean(compileResult?.page_overflow);
+  const hasProblem = errorCount > 0 || hasOverflow;
   const maxPages = compileResult?.max_pages ?? 1;
   const autoRepairAttempts = compileResult?.auto_repair_attempts ?? 0;
   const leftOut = compileResult?.left_out ?? '';
@@ -61,23 +64,18 @@ export function DiagnosticsDrawer({
             <span>Compiler &amp; AI Repair</span>
           </button>
 
-          <span
-            className={`cursor-text select-text rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              errorCount > 0 || hasOverflow
-                ? 'bg-red-500/15 text-danger'
-                : 'bg-surface-elevated text-text-muted'
-            }`}
+          <Pill
+            icon={hasProblem ? CircleX : undefined}
+            tone={hasProblem ? 'bad' : 'neutral'}
           >
-            {countOf(errorCount, 'error')}
-            {hasOverflow ? ` • ${maxPages}-page overflow` : ''}
-          </span>
+            {`${countOf(errorCount, 'error')}${hasOverflow ? ` • ${maxPages}-page overflow` : ''}`}
+          </Pill>
 
-          {autoRepairAttempts > 0 && errorCount === 0 && !hasOverflow && (
-            <span
-              data-testid="auto-repaired-badge"
-              className="cursor-text select-text rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-success"
-            >
-              Auto-repaired ({countOf(autoRepairAttempts, 'pass', 'passes')})
+          {autoRepairAttempts > 0 && !hasProblem && (
+            <span data-testid="auto-repaired-badge">
+              <Pill icon={Wrench} tone="good">
+                {`Auto-repaired (${countOf(autoRepairAttempts, 'pass', 'passes')})`}
+              </Pill>
             </span>
           )}
 
@@ -131,7 +129,7 @@ export function DiagnosticsDrawer({
         <div className="grid gap-3 border-t border-border-subtle px-4 py-3 lg:grid-cols-2">
           <div className="max-h-36 overflow-auto rounded-lg border border-border-subtle bg-surface-base p-2">
             {drawerTab === 'diagnostics' ? (
-              errorCount === 0 && !hasOverflow ? (
+              !hasProblem ? (
                 <p className="cursor-text select-text p-1 text-xs text-text-muted">
                   No compilation diagnostics. Compile errors and page overflows are
                   repaired automatically during generation; describe any other change you

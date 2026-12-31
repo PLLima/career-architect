@@ -36,6 +36,9 @@ it('shows each document as a tab with its state and pages, and opens only finish
   );
   expect(screen.getByRole('tab', { name: 'FR, ready, 2 pages, over the page limit' })).toBeEnabled();
   expect(screen.getByRole('tab', { name: 'PT, failed, compilation errors' })).toBeEnabled();
+  // What went wrong looks like everywhere else, and too many pages like something to do.
+  expect(screen.getByText('Errors')).toHaveClass('text-danger');
+  expect(screen.getByText('2 pages')).toHaveClass('text-warning');
   const running = screen.getByRole('tab', { name: 'DE, in progress' });
   expect(running).toBeDisabled();
   expect(running).toHaveAttribute('title', 'Still being written');

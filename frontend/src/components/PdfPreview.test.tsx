@@ -324,7 +324,10 @@ describe('PdfPreview', () => {
     expect(screen.getByTestId('page-count-badge')).toHaveTextContent(
       /2 pages.*Overflow!/,
     );
-    expect(screen.getByText('Compile errors')).toBeInTheDocument();
+    // Red is never the only sign.
+    for (const state of [/Overflow!/, 'Compile errors']) {
+      expect(screen.getByText(state).querySelector('svg')).toBeInTheDocument();
+    }
 
     // Zoom in, zoom out, reset zoom + Tauri open link
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));

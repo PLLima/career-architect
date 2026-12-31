@@ -110,7 +110,9 @@ describe('Studio UI Components', () => {
     expect(screen.getByText('Sub Heading')).toBeInTheDocument();
     expect(screen.getByText('Deep Heading')).toBeInTheDocument();
     expect(screen.getByText('\\section{Summary}')).toBeInTheDocument();
-    expect(screen.getByText('SECONDARY ENTRY')).toBeInTheDocument();
+    // Each tag has a sign of its own, next to its color.
+    expect(screen.getByText('TARGET MATCH').querySelector('.lucide-target')).toBeInTheDocument();
+    expect(screen.getByText('SECONDARY ENTRY').querySelector('.lucide-layers')).toBeInTheDocument();
 
     // Hover/focus/click RationaleTooltip
     const whyBtn = screen.getByRole('button', { name: /Model rationale: Strong fit/i });

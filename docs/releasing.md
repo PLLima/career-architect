@@ -46,7 +46,7 @@ A pushed tag is never moved, deleted or used again. A faulty release is fixed by
 
 [`release.yml`](../.github/workflows/release.yml) starts with a version tag:
 
-1. It prepares one draft of a release.
+1. It reads that version's section from [`CHANGELOG.md`](../CHANGELOG.md) with `scripts/release_notes.py` (without its title and day, and with whole GitHub addresses for links to `docs/`), appends the links to the changelog and the installation guide, and prepares one draft of a release. If `CHANGELOG.md` has no section for that version, the job stops before anything is built.
 2. It builds the installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`) and Windows (`windows-latest`).
 3. It publishes the release when all three have succeeded. If one fails, the draft stays.
 

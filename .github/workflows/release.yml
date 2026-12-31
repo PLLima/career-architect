@@ -48,6 +48,8 @@ jobs:
             TAG="v${VERSION}"
           fi
 
+          NOTES=$(python3 scripts/release_notes.py "$TAG" --ref "${GITHUB_SHA}")
+
           EXISTING_ID=$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases" \
             | jq -r --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)][0].id // empty')
 
@@ -60,7 +62,8 @@ jobs:
             RELEASE_ID="$EXISTING_ID"
             echo "Reusing existing release ${RELEASE_ID} for tag ${TAG}."
           else
-            BODY="The [changelog](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/CHANGELOG.md) says what is new, and [Install, Set Up and Update](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/install.md) what the app needs."
+            LINKS="The [changelog](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/CHANGELOG.md) says what is new, and [Install, Set Up and Update](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/install.md) what the app needs."
+            BODY=$(printf '%s\n\n%s' "$NOTES" "$LINKS")
             RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases" \
               --method POST \
               -f tag_name="${TAG}" \

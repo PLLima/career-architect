@@ -21,7 +21,7 @@ from src.utils.job_text import (
 # Belongs to `FIT_VERSION`. When the test below fails, the words that a text is read with changed:
 # raise the version by one, and put the new value here. Else the jobs that are stored already
 # keep what the old words found.
-_WORDS_OF_THIS_VERSION = "383191f50aaf76ba"
+_WORDS_OF_THIS_VERSION = "e15eedc60dc697d4"
 
 
 def _forms_in(value: Any) -> Any:

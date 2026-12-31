@@ -720,7 +720,7 @@ cjk:
 job:
   adjuster*, (injury|claims|loss) adjuster*, actuar*, atuari*, underwrit*, insurance*, claims
   (adjust*|handler*|specialist*|manager*|examiner*|analyst*|associate*|assessor*|processor*|representative*),
-  claim* adjust*, loss adjust*, reinsurance*, broker* (insurance|assurance*), risk engineer*,
+  claim* adjust*, loss adjust*, (liability|claims|litigation) case manag*, reinsurance*, broker* (insurance|assurance*), risk engineer*,
   souscripteur*,
   (gestionnaire*|conseiller*|charge*|expert*|courtier*|agent*|redacteur*|inspecteur*)
   (assurance*|sinistre*|prevoyance|contrat* sante|indemnisation*), actuaire*, actuariat*,
@@ -964,7 +964,9 @@ job:
   (manager*|officer*|specialist*|executive*|assistant*|consultant*|intern*|account*), press
   officer*, spokes*, event*
   (manager*|coordinator*|planner*|assistant*|specialist*|producer*|executive*|organi*|intern*|staff),
-  market research*, (assistant*|assistent*|charge*) social media,
+  market research*, (assistant*|assistent*|charge*) social media, social
+  (creative*|lead|director*|design*|strateg*|content*|copywrit*|producer*|editor*|commerce|campaign*|ads|advertis*|listening|brand*),
+  (paid|organic|influencer*|digital|global|head) social, community (influencer*|reputation),
   (charge*|responsable*|assistant*|chef*|directeur*|directrice*|consultant*|coordinat*|alternant*)
   (marketing|communication|evenement*|marque*|contenu*|digital|trafic|acquisition|influence|relation*
   presse|crm|webmarketing|seo|publicite|mecenat), chef* (pub|publicite), traffic manager*, trafic
@@ -1196,7 +1198,8 @@ cjk:
 job:
   food bank*, jeugdwerker*, zivildienst*, bundesfreiwilligendienst*, fsj, bfd, freiwillig* sozial* jahr, youth
   worker*, residential (care|support)*, social
-  (work*|care*|service*|assistant*|support*|educator*), case (manager*|worker*), caseworker*,
+  (work*|care*|service*|assistant*|support*|educator*|performance|impact|protection), case
+  (manager*|worker*), caseworker*,
   support worker*, care (assistant*|worker*|coordinator*|manager*|home*|giver*|aide*|support*),
   caregiver*, carer*, personal care*, home (health*|care*), residential (support*|care*|child*),
   youth (work*|support*|counsel*|care*), child (care*|welfare*|protection*|minder*), childcare*,
@@ -1235,7 +1238,8 @@ job:
   (nurse*|practitioner*|assistant*), pedagogisk*, teacher*, teaching*, lecturer*, professor*,
   tutor*, instructor*, educator*, school (counselor*|principal*|admin*|psycholog*|nurse
   teacher*|social*), principal* school, headteacher*, head teacher*, headmaster*, faculty*, dean*,
-  academic (advis*|coordinator*|manager*|director*|support*|affairs*|success*), curriculum*,
+  (academic|admission*|enrolment*|enrollment*) counsel*, academic
+  (advis*|coordinator*|manager*|director*|support*|affairs*|success*), curriculum*,
   instructional*, trainer*, training
   (specialist*|manager*|coordinator*|officer*|instructor*|consultant*|facilitator*), learning
   (specialist*|designer*|coordinator*|manager*|support*|mentor*|partner*|consultant*|assistant*),

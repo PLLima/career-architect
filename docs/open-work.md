@@ -64,14 +64,14 @@ The window on Linux and macOS draws its pages with WebKit, another engine than t
 
 The owner did DIG-13, DIG-14, NAV-2, PUB-6, PUB-12 and TRK-34 on Ubuntu on December 29, 2026, before `v3.2.0`, and all of them pass.
 
-The tests below have no result by hand yet. A program does what it can of each.
+On January 1, 2027, the owner did DIG-1, DIG-4, DIG-13, DIG-14, DIG-15, DIG-18, TRK-8, TRK-29, TRK-33, TRK-38, TRK-39, NAV-11, SEC-8, SEC-22, PUB-8, INT-9 and EDT-8 on Ubuntu (`.deb`), and all of them pass. Four problems noticed during that run — vertical overscroll in LinkedIn, quoted or repeated job titles and mixed location formats, pasting split-pane job search pages, and deleting visual media — were fixed right after.
+
+The tests below have no result by hand yet, or need a quick re-check after those fixes. A program does what it can of each.
 
 | Tests | What a person looks at |
 | :--- | :--- |
-| **DIG-1, DIG-4, DIG-13, DIG-14, DIG-18** | The new Job Digest with real sites: how good the found jobs, their names and the copied page of LinkedIn are |
-| **TRK-8, TRK-29, TRK-33, TRK-38, TRK-39** | Applications: where a job was found, the standard form and the fit without AI |
-| **NAV-11, SEC-8, SEC-22, PUB-8** | The Main Menu with its numbers, and the cards of the Career Database and the saved documents |
-| **INT-9, EDT-8** | The drafts of the Career Intake, and the states in the Document Studio |
+| **MED-5** | Deleting a profile photo or signature file on real Cloudinary, then uploading the usual file again |
+| **DIG-4, DIG-14, NAV-5** | Tidied job titles and locations, pasting a split-pane job search page (such as Indeed), and checking that LinkedIn no longer scrolls past the bottom |
 | PUB-6, PUB-12 | Enlarged documents in the installed window on Windows and macOS |
 | SAF-10, SAF-11, GIT-8 | Forms and the profile README that come back |
 | SEC-2 | Bold and italic words |

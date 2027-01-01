@@ -211,7 +211,9 @@ function introLines(
     }
   }
   if (sections.has('contact')) {
-    const { website = '', linkedin = '', email = '' } = profile.contact ?? {};
+    const email = profile.contact?.email ?? '';
+    const website = profile.contact?.website ?? '';
+    const linkedin = profile.contact?.linkedin ?? '';
     const badges = [
       {
         href: normalizeDisplayHref(website),

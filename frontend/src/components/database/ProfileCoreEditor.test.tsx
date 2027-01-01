@@ -445,6 +445,26 @@ describe('ProfileCoreEditor', () => {
       expect(phone).toHaveValue('06 12 34 56 78');
     });
 
+    it('allows clearing or omitting optional website, LinkedIn and GitHub links', async () => {
+      const { save, retype, onSave } = await edit();
+      await retype(/^Website/, '');
+      await retype(/^LinkedIn/, '');
+      await retype(/^GitHub/, '');
+      await save();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0][0].contact.website).toBe('');
+      expect(onSave.mock.calls[0][0].contact.linkedin).toBe('');
+      expect(onSave.mock.calls[0][0].contact.github).toBe('');
+    });
+
+    it('renders omitted website, LinkedIn and GitHub contact keys as Not set', () => {
+      const minimal = buildProfile({
+        contact: { email: 'ada@example.com' },
+      });
+      render(<ProfileCoreEditor profile={minimal} saving={false} onSave={vi.fn()} />);
+      expect(screen.getAllByText('Not set')).toHaveLength(4);
+    });
+
     it('keeps a stored number it cannot read, and asks to correct it', async () => {
       const { save, onSave } = await edit({ phone: '555 0100' });
       expect(screen.getByLabelText(/^Phone/)).toHaveValue('555 0100');

@@ -255,8 +255,9 @@ class ProfessionalRepository:
         prof_oid = raw_doc["_id"]
 
         contact_dump = req.contact.model_dump()
-        if contact_dump.get("phone") is None:
-            contact_dump.pop("phone", None)
+        for optional_key in ("phone", "website", "linkedin", "github"):
+            if contact_dump.get(optional_key) is None:
+                contact_dump.pop(optional_key, None)
 
         existing_meta = (
             dict(raw_doc["metadata"]) if isinstance(raw_doc.get("metadata"), dict) else {}

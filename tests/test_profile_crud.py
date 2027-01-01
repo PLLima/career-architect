@@ -203,11 +203,22 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(updated["metadata"]["customTag"], "keep-me")
         self.assertEqual(updated["metadata"]["resumeMaxPages"], 2)
 
-        # Clearing resumeMaxPages removes it cleanly
+        # Clearing resumeMaxPages and optional website/social links removes them cleanly
         update_payload["metadata"]["resumeMaxPages"] = None
+        update_payload["contact"]["website"] = "   "
+        update_payload["contact"]["linkedin"] = "   "
+        update_payload["contact"]["github"] = None
         put_resp2 = self.client.put("/api/profile/core", json=update_payload)
         self.assertEqual(put_resp2.status_code, 200)
-        self.assertNotIn("resumeMaxPages", put_resp2.json()["profile"]["metadata"])
+        cleared = put_resp2.json()["profile"]
+        self.assertNotIn("resumeMaxPages", cleared["metadata"])
+        self.assertNotIn("website", cleared["contact"])
+        self.assertNotIn("linkedin", cleared["contact"])
+        self.assertNotIn("github", cleared["contact"])
+        stored_contact = self.fake_db.professionals.docs[0]["contact"]
+        self.assertNotIn("website", stored_contact)
+        self.assertNotIn("linkedin", stored_contact)
+        self.assertNotIn("github", stored_contact)
 
         # Blank name rejected by Pydantic validator
         bad_payload = dict(update_payload, name="   ")

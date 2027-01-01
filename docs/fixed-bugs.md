@@ -157,6 +157,7 @@ Addresses, files and the archive.
 
 Entries, their form and their checks.
 
+- **Blank Website, LinkedIn and GitHub Links Stored as Empty Strings.** Clearing or omitting the website, LinkedIn or GitHub link in Profile Core wrote empty strings instead of omitting the keys like Phone. All three are now optional fields omitted when blank.<br><sub>January 1, 2027 · `test_contact_checks.py`, `test_profile_crud.py`, `test_database_update_records.py`, `ProfileCoreEditor.test.tsx`, `baselineImpact.test.ts`, `savedChanges.test.tsx`</sub>
 - **A Switch That Changes Nothing.** The website switch of an interest looked as if it did something.<br><sub>December 27, 2026 · `82d4aeb`, `b208bdb` · `SectionModalForms.test.tsx`, `SectionItemCard.test.tsx`, `MultimodalIntakeView.test.tsx`, `accessibility.test.tsx`, layout views `interestWebsite` and `interestCard`, SEC-21</sub>
 - **Words Stuck Together.** A space after a bold word was dropped. No stored text was damaged.<br><sub>December 25, 2026 · `6d4085a` · `RichTextEditor.test.tsx`, SEC-2</sub>
 - **Cards That Agree With the Resume.** A card did not say that an achievement is only a participation when the app had decided it.<br><sub>December 24, 2026 · `495faff` · `entryChoices.test.ts`, `sectionBrowse.test.ts`, `CareerDatabaseView.test.tsx`, `test_shared_selection.py`</sub>

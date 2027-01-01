@@ -68,9 +68,9 @@ export function evaluateCoreBaselineImpact(
   const sharedChanged =
     prev.name !== next.name ||
     (prev.contact?.email ?? '') !== next.contact.email ||
-    (prev.contact?.website ?? '') !== next.contact.website ||
-    (prev.contact?.linkedin ?? '') !== next.contact.linkedin ||
-    (prev.contact?.github ?? '') !== next.contact.github ||
+    (prev.contact?.website ?? '').trim() !== (next.contact.website ?? '').trim() ||
+    (prev.contact?.linkedin ?? '').trim() !== (next.contact.linkedin ?? '').trim() ||
+    (prev.contact?.github ?? '').trim() !== (next.contact.github ?? '').trim() ||
     stableJson(prev.location) !== stableJson(next.location) ||
     stableJson(prev.i18n_strings?.about) !== stableJson(next.i18n_strings.about) ||
     (prev.metadata?.profilePicturePath ?? '') !==

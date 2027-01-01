@@ -190,13 +190,19 @@ class ContactInput(BaseModel):
 
     email: Annotated[str, Field(max_length=MAX_EMAIL_CHARS), checked(_required_email)]
     phone: Annotated[str, Field(max_length=64), checked(check_phone)] | None = None
-    website: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_website)] = ""
-    linkedin: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_linkedin)] = ""
-    github: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_github)] = ""
+    website: (
+        Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_website)] | None
+    ) = None
+    linkedin: (
+        Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_linkedin)] | None
+    ) = None
+    github: (
+        Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_github)] | None
+    ) = None
 
-    @field_validator("phone")
+    @field_validator("phone", "website", "linkedin", "github")
     @classmethod
-    def _no_blank_phone(cls, val: str | None) -> str | None:
+    def _blank_is_none(cls, val: str | None) -> str | None:
         return val or None
 
 

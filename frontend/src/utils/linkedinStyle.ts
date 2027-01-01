@@ -189,7 +189,9 @@ function aboutText(
 ): string {
   const t = TEXTS[locale];
   const { role, places } = currentRole(profile, locale);
-  const { email = '', website = '', github = '' } = profile.contact ?? {};
+  const email = profile.contact?.email ?? '';
+  const website = profile.contact?.website ?? '';
+  const github = profile.contact?.github ?? '';
   const colon = locale === 'fr' ? '\u00a0:' : ':';
   const list = (title: string, items: { title: string; text: string }[]) =>
     items.length > 0

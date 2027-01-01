@@ -104,10 +104,19 @@ class CheckedProfileTest(unittest.TestCase):
         self.assertEqual(format_validation_error(caught.exception), checks.PICTURE_HINT)
 
     def test_everything_but_the_email_is_optional(self) -> None:
-        """A profile without a phone number stores none."""
-        contact = ProfessionalCoreUpdateRequest.model_validate(_core(phone=" ")).contact
+        """A profile without a phone number, website or social links stores none."""
+        contact = ProfessionalCoreUpdateRequest.model_validate(
+            _core(phone=" ", website=" ", linkedin=" ", github=" ")
+        ).contact
         self.assertIsNone(contact.phone)
-        self.assertEqual((contact.website, contact.linkedin, contact.github), ("", "", ""))
+        self.assertIsNone(contact.website)
+        self.assertIsNone(contact.linkedin)
+        self.assertIsNone(contact.github)
+        minimal = ProfessionalCoreUpdateRequest.model_validate(_core()).contact
+        self.assertEqual(
+            (minimal.phone, minimal.website, minimal.linkedin, minimal.github),
+            (None, None, None, None),
+        )
 
     def test_entries_store_a_link_that_opens(self) -> None:
         """The website uses an entry's link as it is, so it keeps its `https://`."""

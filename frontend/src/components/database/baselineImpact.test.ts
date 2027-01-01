@@ -107,6 +107,23 @@ describe('baselineImpact rules', () => {
       affectGeneralist: true,
       affectMasterCv: true,
     });
+
+    const withoutLinks: ProfessionalProfile = {
+      ...BASE_PROFILE,
+      contact: { email: 'ada@example.com' },
+    };
+    expect(
+      evaluateCoreBaselineImpact(withoutLinks, {
+        ...unchanged,
+        contact: { email: 'ada@example.com', phone: '', website: '', linkedin: '', github: '' },
+      }),
+    ).toBeNull();
+    expect(
+      evaluateCoreBaselineImpact(BASE_PROFILE, {
+        ...unchanged,
+        contact: { ...unchanged.contact, website: null, linkedin: null, github: undefined },
+      }),
+    ).toMatchObject({ affectGeneralist: true, affectMasterCv: true });
   });
 });
 

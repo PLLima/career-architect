@@ -76,8 +76,8 @@ export function coreChange(
     !sameJson(prev.i18n_strings?.tagline, next.i18n_strings.tagline) ||
     !sameJson(prev.i18n_strings?.about, next.i18n_strings.about) ||
     (prev.contact?.email ?? '') !== next.contact.email ||
-    (prev.contact?.website ?? '') !== next.contact.website ||
-    (prev.contact?.github ?? '') !== next.contact.github;
+    (prev.contact?.website ?? '').trim() !== (next.contact.website ?? '').trim() ||
+    (prev.contact?.github ?? '').trim() !== (next.contact.github ?? '').trim();
   return {
     subject: 'core',
     action: 'updated',

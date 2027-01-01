@@ -100,7 +100,7 @@ export function ProfileCoreForm({ id, profile, activeLocale, onSave }: ProfileCo
           <CheckedField
             id="core-website"
             label="Website"
-            value={draft.contact.website}
+            value={draft.contact.website ?? ''}
             check={checkWebsite}
             inputMode="url"
             autoComplete="url"
@@ -110,7 +110,7 @@ export function ProfileCoreForm({ id, profile, activeLocale, onSave }: ProfileCo
             <CheckedField
               id="core-linkedin"
               label="LinkedIn URL"
-              value={draft.contact.linkedin}
+              value={draft.contact.linkedin ?? ''}
               check={checkLinkedIn}
               inputMode="url"
               onChange={(linkedin) => setContact({ linkedin })}
@@ -118,7 +118,7 @@ export function ProfileCoreForm({ id, profile, activeLocale, onSave }: ProfileCo
             <CheckedField
               id="core-github"
               label="GitHub URL"
-              value={draft.contact.github}
+              value={draft.contact.github ?? ''}
               check={checkGitHub}
               inputMode="url"
               onChange={(github) => setContact({ github })}

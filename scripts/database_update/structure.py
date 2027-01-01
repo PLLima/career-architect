@@ -182,9 +182,9 @@ _PROFESSIONAL: dict[str, Shape] = {
     "contact": {
         "email": _TEXT,
         "phone?": _TEXT,
-        "website": _TEXT,
-        "linkedin": _TEXT,
-        "github": _TEXT,
+        "website?": _TEXT,
+        "linkedin?": _TEXT,
+        "github?": _TEXT,
     },
     "location": _TEXTS,
     "metadata": {

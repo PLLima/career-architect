@@ -22,9 +22,9 @@ export type ProfileLocale = (typeof PROFILE_LOCALES)[number];
 export interface ProfessionalContact {
   email: string;
   phone?: string | null;
-  website: string;
-  linkedin: string;
-  github: string;
+  website?: string | null;
+  linkedin?: string | null;
+  github?: string | null;
 }
 
 export interface ProfessionalMetadata {

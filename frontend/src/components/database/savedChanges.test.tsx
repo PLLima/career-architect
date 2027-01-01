@@ -64,6 +64,16 @@ describe('saved changes', () => {
     const github = sameCore();
     github.contact = { ...github.contact, github: 'github.com/ada' };
     expect(coreChange(PROFILE, github).linkedin).toBe(true);
+    const omittedOptional = {
+      ...PROFILE,
+      contact: { email: 'contact@ada.example' },
+    } as unknown as ProfessionalProfile;
+    const clearedOptional = sameCore();
+    clearedOptional.contact = { email: 'contact@ada.example', phone: '', website: '', linkedin: '', github: '' };
+    expect(coreChange(omittedOptional, clearedOptional)).toMatchObject({
+      linkedin: false,
+      rebuild: null,
+    });
   });
 
   it('opens each change where it lives and reads it out', () => {

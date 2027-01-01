@@ -116,7 +116,7 @@ The tests below have no result by hand yet, or need a quick re-check after those
 - **After an update that changes the words,** the first list after each start takes 5 to 9 seconds, until the next look.
 - **Languages:** the words of the fields and the kinds of jobs are checked in 31 languages with 477 frequent occupations. Most of the real titles that were read by hand were in English and French, so other languages have more gaps.
 - **Some words mislead:** Databricks counts as a tool in the jobs of Databricks itself, and "as Excel, but more powerful" as Excel.
-- **Copied pages** were tried with invented ones that are built like those of LinkedIn and Indeed, and with a real one of LinkedIn (DIG-14). A real one of Indeed is open.
+- **Copied pages and Searches to Open Yourself:** many job portals (including LinkedIn, Workable, and other split-pane sites) fail when copying the full page with `Ctrl+A` and `Ctrl+C`, returning errors in the app. **Searches to Open Yourself** needs a later rework to handle these split-pane layouts cleanly.
 
 ### The first start
 

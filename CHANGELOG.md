@@ -7,6 +7,7 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 
 | Version | Date | In short |
 | :--- | :--- | :--- |
+| [v3.3.1](#v331) | January 1, 2027 | Optional profile contact links, cleaner saved applications, Windows minimum window size |
 | [v3.3.0](#v330) | January 1, 2027 | The Job Digest for every kind of work, tidy names and locations, Visual Media deletion |
 | [v3.2.0](#v320) | December 30, 2026 | The Job Digest, a match for every application, readable previews |
 | [v3.1.0](#v310) | December 29, 2026 | Links to many more job sites, and whole lists of jobs |
@@ -21,6 +22,18 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 | [v2.0.0](#v200) | December 22, 2026 | Career Database, Career Intake, GitHub, LinkedIn |
 | [v1.1.0](#v110) | December 14, 2026 | Free Tier, shorter prompts |
 | [v1.0.0](#v100) | December 13, 2026 | Document Studio |
+
+## v3.3.1
+
+January 1, 2027
+
+There is nothing to do before you update from `v3.0.0` or later. If you come from `v2.5.0` or older, read [Before You Update to v3.0.0](docs/install.md#before-you-update-to-v300) first.
+
+### Fixed
+
+- Clearing or leaving out your website, LinkedIn or GitHub link in Profile Core now omits those fields instead of storing empty text.
+- Saving application details no longer stores empty original-text fields when nothing was translated.
+- Programmatic window resizes on Windows now respect the `480 × 480` minimum window size instead of shrinking past it.
 
 ## v3.3.0
 

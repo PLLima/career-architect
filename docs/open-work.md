@@ -2,12 +2,28 @@
 
 What is open in the parts that are finished: tests that nobody did yet, known limits, decisions to take, and ideas that were set aside. New features are on the [roadmap](roadmap.md), and solved bugs under [Fixed bugs](fixed-bugs.md).
 
+- [Reminder: January 5, 2027](#reminder-january-5-2027)
 - [Installing on each system](#installing-on-each-system)
 - [The installer test on GitHub](#the-installer-test-on-github)
 - [App tests to do by hand](#app-tests-to-do-by-hand)
 - [Known limits](#known-limits)
 - [Decisions to take](#decisions-to-take)
 - [Ideas set aside](#ideas-set-aside)
+
+## Reminder: January 5, 2027
+
+Choisir le service public, France Travail and La Bonne Alternance are closed for maintenance until January 4 or 5, 2027. Nothing is tried or built for them before that.
+
+1. From January 5, open the three sites in the browser. If one is still closed, wait a few more days.
+2. Once all three open again, send Gemini this:
+
+   ```text
+   The French public job sites are open again. Do what .claude/handoff-digest-2/handover/after-january-5.md says. Start with Choisir le service public. For France Travail and La Bonne Alternance, only read their terms first, and tell me what you found before you build anything.
+   ```
+
+3. Remove this reminder when it is done.
+
+The file named in the message is only on the owner's computer, not in Git. Keep its folder until this is done.
 
 ## Installing on each system
 

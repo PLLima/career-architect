@@ -34,24 +34,28 @@ The [quick check](app-tests.md#quick-check) and the tests marked 💻 have to be
 | Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes |
 | Fedora, `.rpm` | **Open**, also that it installs TeX Live and Poppler | Not tried |
 | `.AppImage` | **Open** | Not tried |
-| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Updates pass; `NAV-5` fix ready for next run |
+| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Passes |
 | macOS, `.dmg` | **Open:** Gatekeeper, and MacTeX and Homebrew found from the Finder | Passes |
 
 The window on Linux and macOS draws its pages with WebKit, another engine than that of the browser in which the program tests.
 
 ## The installer test on GitHub
 
-**Try the Installers** ran for the third time on January 1, 2027, with `v3.3.0` (run `53084280368`). 10 of 12 jobs passed, among them every update (from `v2.3.0` and `v3.2.0`) and all Ubuntu and macOS runs.
+**Try the Installers** passed all 12 jobs for the first time on January 1, 2027, with `v3.3.1` (run `53177579489`), including `NAV-5` on a new Windows installation.
 
-| | New installation | Over `v3.2.0` | Over `v2.3.0` |
+| | New installation | Over `v3.3.0` | Over `v2.3.0` |
 | :--- | :---: | :---: | :---: |
 | macOS `.dmg` | ✅ | ✅ | ✅ |
 | Ubuntu `.deb` | ✅ | ✅ | ✅ |
-| Windows `.exe` and `.msi` | ❌ NAV-5 only | ✅ | ✅ |
+| Windows `.exe` and `.msi` | ✅ | ✅ | ✅ |
+
+A run a few minutes earlier (`53177078437`) passed 11 of 12 jobs: only the new macOS `.dmg` installation failed, and it passed in the next run without any change, so it was a flake of the runner.
+
+**Third run (January 1, 2027, `v3.3.0`, run `53084280368`):** 10 of 12 jobs passed; `NAV-5` failed on new Windows `.exe` and `.msi` installations.
 
 **What NAV-5 showed on Windows:** the test found a window named "Career Architect" and called `SetWindowPos` to shrink it, yet the window stayed at `1028 × 749` pixels (waiting 10 seconds) on both `.exe` and `.msi`. All other checks on those runners (`INS-1`, `INS-2`, `INS-4`, `SAF-6`, `UPD-2`) passed.
 
-**Fixed for the next run:** two causes were addressed together. On Windows, the app's windowing layer (`tao`) handled `WM_WINDOWPOSCHANGING` without calling `DefWindowProcW`, so programmatic resizes (`SetWindowPos`) bypassed `minWidth` and `minHeight` and shrank the native window to `1 × 1` (`0 × 0` client area), leaving WebView2's reported viewport frozen at `1028 × 749`. A Windows window subclass now forwards resizing `WM_WINDOWPOSCHANGING` messages to `DefWindowProcW` so `WM_GETMINMAXINFO` clamps the window to `480 × 480`. In `scripts/installer_check/systems.py`, `shrink_window` now also filters running processes to `career-architect`, skips hidden windows, restores a maximized window first, and reports `SetWindowPos` errors. Re-run **Try the Installers** on the next release to verify on Windows runners.
+**Fixed in `v3.3.1`:** two causes were addressed together. On Windows, the app's windowing layer (`tao`) handled `WM_WINDOWPOSCHANGING` without calling `DefWindowProcW`, so programmatic resizes (`SetWindowPos`) bypassed `minWidth` and `minHeight` and shrank the native window to `1 × 1` (`0 × 0` client area), leaving WebView2's reported viewport frozen at `1028 × 749`. A Windows window subclass now forwards resizing `WM_WINDOWPOSCHANGING` messages to `DefWindowProcW` so `WM_GETMINMAXINFO` clamps the window to `480 × 480`. In `scripts/installer_check/systems.py`, `shrink_window` now also filters running processes to `career-architect`, skips hidden windows, restores a maximized window first, and reports `SetWindowPos` errors.
 
 **Earlier runs:**
 - **Second run (December 30, 2026, `v3.2.0`):** 10 of 12 jobs passed (same pattern: `NAV-5` failed on new Windows `.exe` and `.msi`). Updating the test to match the app window title and report the actual window size produced the `1028 × 749` reading above.

@@ -924,7 +924,7 @@ class EnglishTest(ApplicationsTest):
         self.assertNotIn(self.POSTING_TEXT, agent.prompt)
 
     def test_an_original_goes_with_a_new_text_in_another_language(self) -> None:
-        """A corrected translation keeps it, and an emptied text does not."""
+        """A corrected translation keeps it, and an emptied or replaced one omits the key."""
         application = self.db.applications.docs[0]
         for typed, original in (
             ("I met Grace at the forum.", "J'ai rencontré Grace."),
@@ -932,9 +932,29 @@ class EnglishTest(ApplicationsTest):
             ("", ""),
         ):
             with self.subTest(typed):
-                application |= {"notes": "I met Grace.", "notesOriginal": "J'ai rencontré Grace."}
+                application |= {
+                    "notes": "I met Grace.",
+                    "notesOriginal": "J'ai rencontré Grace.",
+                    "companyResearchOriginal": "",
+                }
                 saved = self.client.put(self.url, json={"notes": typed}).json()
                 self.assertEqual((saved["notes"], saved["notes_original"]), (typed, original))
+                stored = self.db.applications.docs[0]
+                self.assertNotIn("companyResearchOriginal", stored)
+                if original:
+                    self.assertEqual(stored.get("notesOriginal"), original)
+                else:
+                    self.assertNotIn("notesOriginal", stored)
+
+        # Updating details without originals never writes empty keys to MongoDB.
+        self.db.applications.docs[0] |= {
+            "companyResearchSummary": "Builds engines.",
+            "companyResearchOriginal": "Conçoit des moteurs.",
+        }
+        cleared = self.client.put(self.url, json={"company_research": ""}).json()
+        self.assertEqual(cleared["company_research_original"], "")
+        self.assertNotIn("companyResearchOriginal", self.db.applications.docs[0])
+        self.assertNotIn("notesOriginal", self.db.applications.docs[0])
 
     def test_a_model_that_fails_is_reported(self) -> None:
         """Without a posting in its answer there is nothing to store."""

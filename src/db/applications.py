@@ -98,6 +98,8 @@ _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
 
 # What an application holds until something was sent.
 _NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None}
+# Original texts before translation: omitted from MongoDB when empty.
+_OPTIONAL_ORIGINALS = ("companyResearchOriginal", "notesOriginal")
 
 
 def _id_text(value: Any) -> str | None:
@@ -444,9 +446,21 @@ class ApplicationRepository:
                 if name not in stored or stored[name] != value
             }
             fields = {**moved, **change(current), "updatedAt": stored_now()}
-            update = {"$set": fields, "$unset": dict.fromkeys(NO_LONGER_STORED, "")}
+            removed = [
+                name for name in _OPTIONAL_ORIGINALS if name in fields and not fields[name]
+            ]
+            kept = {name: value for name, value in fields.items() if name not in removed}
+            update = {
+                "$set": kept,
+                "$unset": dict.fromkeys((*NO_LONGER_STORED, *removed), ""),
+            }
             if self._db.applications.update_one(as_read, update).matched_count:
-                return self._format([{**current, **fields}])[0]
+                merged = {
+                    name: value
+                    for name, value in {**current, **kept}.items()
+                    if name not in removed
+                }
+                return self._format([merged])[0]
         raise ProfileBusyError
 
     def update_posting(self, application_id: str, posting: PostingInput) -> ApplicationSchema:

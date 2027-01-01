@@ -107,6 +107,8 @@ class ConvertedFieldsTest(TodayTest):
              _set("metadata", "targetLanguage", to="pt-br")),
             ("applications", _remove("sentDocuments"), _set("sentDocuments", to=[])),
             ("applications", _set("notes", to=None), _set("notes", to="")),
+            ("applications", _set("companyResearchOriginal", to=""), lambda _: None),
+            ("applications", _set("notesOriginal", to=""), lambda _: None),
             ("applications", _set("statusHistory", 0, "date", to=""),
              _remove("statusHistory", 0, "date")),
             ("applications", _set("stageOrder", to=None), lambda _: None),

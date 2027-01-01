@@ -94,6 +94,7 @@ _CORE_NAMES: Final = {
     name: name for name in ("name", "contact", "location", "metadata", "i18n_strings")
 }
 _STEPS: Final[Path] = ("statusHistory",)
+_OPTIONAL_ORIGINALS: Final = frozenset({"companyResearchOriginal", "notesOriginal"})
 
 
 def _problems_of(
@@ -240,6 +241,12 @@ def _application_rules(record: Fields) -> tuple[Fields, list[Problem]]:
         del result["matchScore"]
     elif match is not None and "matchScore" in result:
         result["matchScore"] = match
+    # Original texts that were left empty are omitted instead of stored as "".
+    result = {
+        name: value
+        for name, value in result.items()
+        if not (name in _OPTIONAL_ORIGINALS and value == "")
+    }
     return result, problems
 
 

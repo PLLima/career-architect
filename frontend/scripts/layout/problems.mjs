@@ -66,6 +66,8 @@ export function findLayoutProblems() {
       continue;
     }
     const box = element.getBoundingClientRect();
+    let top = box.top;
+    let bottom = box.bottom;
     let reachableX = false;
     let reachableY = false;
     for (const parent of ancestors(element)) {
@@ -77,10 +79,20 @@ export function findLayoutProblems() {
         !reachableX &&
         parentStyle.overflowX !== 'visible' &&
         (box.right > parentBox.right + 2 || box.left < parentBox.left - 2);
+      // A line-clamp box cuts extra lines off with "…" on purpose; check its visible lines above it.
+      if (Number(parentStyle.webkitLineClamp) > 0 && parentStyle.overflowY !== 'visible') {
+        top = Math.min(Math.max(top, parentBox.top), parentBox.bottom);
+        bottom = Math.max(Math.min(bottom, parentBox.bottom), parentBox.top);
+        if (cutX) {
+          problems.add(`cut off: ${describe(element)}`);
+          break;
+        }
+        continue;
+      }
       const cutY =
         !reachableY &&
         parentStyle.overflowY !== 'visible' &&
-        (box.bottom > parentBox.bottom + 3 || box.top < parentBox.top - 3);
+        (bottom > parentBox.bottom + 3 || top < parentBox.top - 3);
       if (cutX || cutY) {
         problems.add(`cut off: ${describe(element)}`);
         break;
@@ -89,7 +101,7 @@ export function findLayoutProblems() {
     if (!reachableX && (box.right > windowWidth + 1 || box.left < -1)) {
       problems.add(`outside the window: ${describe(element)}`);
     }
-    if (!reachableY && (box.bottom > windowHeight + 1 || box.top < -1)) {
+    if (!reachableY && (bottom > windowHeight + 1 || top < -1)) {
       problems.add(`outside the window: ${describe(element)}`);
     }
     if (hasText && box.width < 24 && element.textContent.trim().length > 6) {

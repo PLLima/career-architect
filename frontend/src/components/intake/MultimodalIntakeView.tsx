@@ -493,7 +493,7 @@ export function MultimodalIntakeView({
     <ReferenceLocaleContext.Provider value={referenceLocale}>
       <main
         data-testid="multimodal-intake-view"
-        className="flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
+        className="relative flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
       >
         <div className="mx-auto max-w-5xl space-y-4">
           <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">

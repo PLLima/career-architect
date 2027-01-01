@@ -208,7 +208,7 @@ export function GitHubImportDialog({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3">
         {loadError && (
           <p role="alert" className="mb-3 cursor-text select-text text-xs text-danger">
             {loadError}

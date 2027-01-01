@@ -42,6 +42,10 @@ export function findLayoutProblems() {
   if (pageWidth > windowWidth + 1) {
     problems.add(`the page is ${pageWidth - windowWidth}px wider than the window`);
   }
+  const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+  if (pageHeight > windowHeight + 1) {
+    problems.add(`the page is ${pageHeight - windowHeight}px taller than the window`);
+  }
 
   const shown = [...document.body.querySelectorAll('*')].filter(isShown);
   for (const element of shown) {

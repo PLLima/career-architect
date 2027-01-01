@@ -77,7 +77,7 @@ export function WebsiteSlotDialog({
         </>
       }
     >
-      <fieldset className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
+      <fieldset className="relative min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
         <legend className="sr-only">Projects shown on the website</legend>
         {shown.map((project) => {
           const checked = selected.includes(project._id);

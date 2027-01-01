@@ -2000,7 +2000,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       }
     >
       <CloseGuard />
-      <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
+      <div className="relative flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
         <StudioHeader
           health={health}
           healthError={healthError}
@@ -2016,7 +2016,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         />
 
         {/* In a short window, several notices leave room for the view. */}
-        <div className="max-h-[45vh] shrink-0 overflow-y-auto">
+        <div className="relative max-h-[45vh] shrink-0 overflow-y-auto">
           {studioBack.length > 0 && (activeView === 'home' || activeView === 'studio') && (
             <RestoredWorkNotice
               parts={studioBack}
@@ -2226,7 +2226,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
           <section
             aria-label="Workspace"
-            className={`min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${
+            className={`relative min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${
               compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
             }`}
           >

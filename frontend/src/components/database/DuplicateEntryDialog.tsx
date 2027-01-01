@@ -90,7 +90,7 @@ export function DuplicateEntryDialog({
       }
     >
       {!identical && matches.length > 1 && (
-        <fieldset className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
+        <fieldset className="relative min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
           <legend className="sr-only">Similar entries</legend>
           {matches.map((match) => (
             <label

@@ -322,7 +322,7 @@ export function JobConfigSidebar({
       aria-label="Document settings"
       className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${className}`}
     >
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="relative flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-1.5">
           <span
             id="workflow-label"

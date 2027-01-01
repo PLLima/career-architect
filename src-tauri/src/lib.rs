@@ -1,6 +1,7 @@
 pub mod backend;
 pub mod clipboard;
 pub mod closing;
+pub mod window_size;
 
 use backend::{
     ensure_settings_file, AppFolders, BackendProcess, SETTINGS_FOLDER_FAILED,
@@ -384,6 +385,7 @@ pub fn run() {
             clipboard::read_clipboard_image
         ])
         .setup(|app| {
+            window_size::enforce_min_size(app.handle());
             start_backend(app.handle());
             Ok(())
         })

@@ -245,25 +245,38 @@ _WEBVIEW_ARGUMENTS = (
 _AS_JSON = "\nConvertTo-Json -Compress -InputObject @($found)"
 # Its place among the other windows stays, and it does not get the keyboard.
 _ONLY_MOVE = 0x0004 | 0x0010
+# `SW_RESTORE`: brings a maximized window back so Windows applies a new size.
+_RESTORE = 9
 
 
 def shrink_window(user32: Any, programs: Collection[int]) -> None:
     """
-    Ask the window of a program for one pixel, so that it becomes as small as it allows. A
-    program can have other windows that nobody sees: this one has the name of the app.
+    Ask the visible window of a program for one pixel, so that it becomes as small as it allows.
+    A program can have other windows that nobody sees: this one is visible and has the app's name.
     """
     user32.FindWindowExW.argtypes = (c_void_p, c_void_p, c_wchar_p, c_wchar_p)
     user32.FindWindowExW.restype = c_void_p
     user32.GetWindowThreadProcessId.argtypes = (c_void_p, c_void_p)
+    user32.IsWindowVisible.argtypes = (c_void_p,)
+    user32.IsWindowVisible.restype = c_int
+    user32.IsZoomed.argtypes = (c_void_p,)
+    user32.IsZoomed.restype = c_int
+    user32.ShowWindow.argtypes = (c_void_p, c_int)
+    user32.ShowWindow.restype = c_int
     user32.SetWindowPos.argtypes = (c_void_p, c_void_p, *repeat(c_int, 4), c_uint)
+    user32.SetWindowPos.restype = c_int
     window = None
     while window := user32.FindWindowExW(None, window, None, APP):
         program = c_ulong()
         user32.GetWindowThreadProcessId(window, byref(program))
-        if program.value in programs:
-            user32.SetWindowPos(window, None, 0, 0, 1, 1, _ONLY_MOVE)
+        if program.value in programs and user32.IsWindowVisible(window):
+            if user32.IsZoomed(window):
+                user32.ShowWindow(window, _RESTORE)
+            if not user32.SetWindowPos(window, None, 0, 0, 1, 1, _ONLY_MOVE):
+                error = vars(ctypes)["get_last_error"]()
+                raise CheckError(f"Windows refused to resize the window (error {error}).")
             return
-    raise CheckError("No window has the name of the app.")
+    raise CheckError("No visible window has the name of the app.")
 
 
 def _long(path: str) -> Path:
@@ -369,12 +382,17 @@ class Windows(System):
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         # The driver of Edge cannot change the window of another program.
-        shrink_window(self.user32(), self.running())
+        programs = [
+            number
+            for number, program in self.running().items()
+            if program.stem.lower() == PACKAGE
+        ]
+        shrink_window(self.user32(), programs)
 
     @staticmethod
     def user32() -> Any:
         """The part of Windows that knows its windows."""
-        return vars(ctypes)["WinDLL"]("user32")
+        return vars(ctypes)["WinDLL"]("user32", use_last_error=True)
 
 
 def this_system(name: str, home: Path) -> System:

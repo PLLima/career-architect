@@ -295,6 +295,7 @@ The profile README, repositories and texts to copy.
 
 What every view shares.
 
+- **Programmatic Resizes Ignored Minimum Window Size on Windows.** On Windows, `tao` handled `WM_WINDOWPOSCHANGING` without calling `DefWindowProcW`, so `SetWindowPos` could shrink the window below `480 × 480` (down to `0 × 0` client area, freezing WebView2's reported viewport in NAV-5). A Windows window subclass now passes resizing messages to `DefWindowProcW` so `WM_GETMINMAXINFO` enforces the minimum size.<br><sub>January 1, 2027 · `window_size.rs`, NAV-5</sub>
 - **Views Scrolled Past the Bottom of the Window.** Hidden screen-reader labels inside scrollable panes (including LinkedIn, Career Database sections, and the Main Menu) were positioned against the outer document instead of their scroll container, letting the whole app window scroll past its bottom edge. The root shell and scrollable containers now contain positioned descendants, outer document overflow is locked, and the layout check verifies page height across every view and window size.<br><sub>January 1, 2027 · `check:layout`</sub>
 - **Missing Thousands Separators in Service Counts.** Counts formatted by the service omitted the comma for thousands while the interface included it (`13,600`). Both now format thousands the same way.<br><sub>December 31, 2026 · `test_user_facing_texts.py`, `test_digest_look.py`, `countOf.test.ts`</sub>
 - **Dialog Close Button Wrapped Onto Its Own Line.** At a width of 320 pixels, the title block of a dialog left no room for the close button, forcing it onto a line of its own. Title and close button now share the first line, and long titles wrap.<br><sub>December 31, 2026 · `DialogFrame.test.tsx`, `check:layout`</sub>
@@ -387,6 +388,7 @@ The installed app and its settings file.
 
 The checks themselves.
 
+- **Installer Window Shrink Matched Any Process or Hidden Window.** On Windows, `make_smallest` passed every running process to `shrink_window` and ignored window visibility, maximized state, and `SetWindowPos` failures. It now targets only visible `career-architect` windows, restores maximized windows first, and fails with the Windows error code if resizing is refused.<br><sub>January 1, 2027 · `test_installer_systems.py`, NAV-5</sub>
 - **Looking for the Focus Too Early.** Three tests looked for the focus as soon as a dialog was gone. It moves a moment later, so they failed now and then on a busy computer.<br><sub>December 31, 2026 · `b2e8fed` · `CareerDatabaseView.test.tsx`, `ArchivedDocumentsView.test.tsx`, `ApplicationsView.test.tsx`</sub>
 - **The Wrong Window Made Small.** On Windows, the installer test resized an invisible window of the framework instead of the app, and NAV-5 failed. It looks for the window with the name of the app now.<br><sub>December 30, 2026 · `test_installer_systems.py`, NAV-5</sub>
 - **Counting Before the Page Was There.** Two app tests counted the entries of a section right after opening it. On a slow computer of GitHub, the profile was not there yet, so they expected none. Opening a section waits for the profile now.<br><sub>December 30, 2026 · LIN-5, SEC-7</sub>

@@ -241,29 +241,47 @@ class TestSystems(FolderTest):
             self.assertEqual(run.asked, [])
 
     def test_the_smallest_window_of_windows(self) -> None:
-        """An app has a second window that nobody sees, and another program can have the name."""
-        windows = {11: 5, 12: 7, 13: 7}
+        """Only the visible window of the app is shrunk; other programs and hidden ones are not."""
+        windows = {11: (5, True), 12: (7, False), 13: (7, True), 14: (7, True)}
 
         def find(_parent: None, after: int | None, _kind: None, title: str) -> int | None:
             self.assertEqual(title, "Career Architect")
             return next((window for window in windows if window > (after or 0)), None)
 
         def owner(window: int, program: Any) -> None:
-            program._obj.value = windows[window]  # pylint: disable=protected-access
+            program._obj.value = windows[window][0]  # pylint: disable=protected-access
 
         user32 = MagicMock()
         user32.FindWindowExW.side_effect = find
         user32.GetWindowThreadProcessId.side_effect = owner
+        user32.IsWindowVisible.side_effect = lambda window: int(windows[window][1])
+        user32.IsZoomed.return_value = 1
+        user32.SetWindowPos.return_value = 1
         places = {"APPDATA": str(self.folder), "LOCALAPPDATA": str(self.folder)}
-        programs = json.dumps([{"ProcessId": 7, "ExecutablePath": "career-architect.exe"}])
+        programs = json.dumps(
+            [
+                {"ProcessId": 5, "ExecutablePath": "msedgewebview2.exe"},
+                {"ProcessId": 7, "ExecutablePath": "CAREER-ARCHITECT.EXE"},
+            ]
+        )
         resize = MagicMock()
-        with patch.dict(vars(ctypes), {"WinDLL": MagicMock(return_value=user32)}):
+        win_ctypes = {
+            "WinDLL": MagicMock(return_value=user32),
+            "get_last_error": MagicMock(return_value=5),
+        }
+        with patch.dict(vars(ctypes), win_ctypes):
             Windows(places, Commands(programs)).make_smallest(resize)
             resize.assert_not_called()
+            user32.ShowWindow.assert_called_once_with(13, 9)
             user32.SetWindowPos.assert_called_once()
-            self.assertEqual(user32.SetWindowPos.call_args[0][:6], (12, None, 0, 0, 1, 1))
-            with self.assertRaisesRegex(CheckError, "No window has the name of the app."):
+            self.assertEqual(user32.SetWindowPos.call_args[0][:6], (13, None, 0, 0, 1, 1))
+            with self.assertRaisesRegex(CheckError, "No visible window has the name of the app."):
                 Windows(places, Commands("[]")).make_smallest(resize)
+            user32.SetWindowPos.return_value = 0
+            with self.assertRaisesRegex(
+                CheckError, r"Windows refused to resize the window \(error 5\)\."
+            ):
+                Windows(places, Commands(programs)).make_smallest(resize)
 
     def test_the_system_of_this_computer(self) -> None:
         """By the name that Python has for it."""

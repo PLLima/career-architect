@@ -34,7 +34,7 @@ The [quick check](app-tests.md#quick-check) and the tests marked 💻 have to be
 | Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes |
 | Fedora, `.rpm` | **Open**, also that it installs TeX Live and Poppler | Not tried |
 | `.AppImage` | **Open** | Not tried |
-| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Updates pass; new install fails `NAV-5` only (window stayed `1028 × 749`) |
+| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Updates pass; `NAV-5` fix ready for next run |
 | macOS, `.dmg` | **Open:** Gatekeeper, and MacTeX and Homebrew found from the Finder | Passes |
 
 The window on Linux and macOS draws its pages with WebKit, another engine than that of the browser in which the program tests.
@@ -51,7 +51,7 @@ The window on Linux and macOS draws its pages with WebKit, another engine than t
 
 **What NAV-5 showed on Windows:** the test found a window named "Career Architect" and called `SetWindowPos` to shrink it, yet the window stayed at `1028 × 749` pixels (waiting 10 seconds) on both `.exe` and `.msi`. All other checks on those runners (`INS-1`, `INS-2`, `INS-4`, `SAF-6`, `UPD-2`) passed.
 
-**To do:** investigate why `shrink_window` in `scripts/installer_check/systems.py` leaves the Windows window at `1028 × 749` (for example, `FindWindowExW` matching a hidden window of the same title without checking `IsWindowVisible`, the window opening maximized or clamped to the runner's `1024 × 768` screen without `SW_RESTORE`, or `SetWindowPos` needing explicit target dimensions such as `480 × 480` rather than `1 × 1`), then re-run **Try the Installers**.
+**Fixed for the next run:** two causes were addressed together. On Windows, the app's windowing layer (`tao`) handled `WM_WINDOWPOSCHANGING` without calling `DefWindowProcW`, so programmatic resizes (`SetWindowPos`) bypassed `minWidth` and `minHeight` and shrank the native window to `1 × 1` (`0 × 0` client area), leaving WebView2's reported viewport frozen at `1028 × 749`. A Windows window subclass now forwards resizing `WM_WINDOWPOSCHANGING` messages to `DefWindowProcW` so `WM_GETMINMAXINFO` clamps the window to `480 × 480`. In `scripts/installer_check/systems.py`, `shrink_window` now also filters running processes to `career-architect`, skips hidden windows, restores a maximized window first, and reports `SetWindowPos` errors. Re-run **Try the Installers** on the next release to verify on Windows runners.
 
 **Earlier runs:**
 - **Second run (December 30, 2026, `v3.2.0`):** 10 of 12 jobs passed (same pattern: `NAV-5` failed on new Windows `.exe` and `.msi`). Updating the test to match the app window title and report the actual window size produced the `1028 × 749` reading above.

@@ -20,3 +20,8 @@ tauri = { version = "2", features = [] }
 # expose to paste events. Same version Tauri already links on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"
+
+# Keep minimum window size enforced on programmatic resizes (SetWindowPos) on Windows.
+# Same version Tauri already links on Windows.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

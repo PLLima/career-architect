@@ -242,12 +242,12 @@ export const entryTests = {
     await calendar.waitFor({ state: 'hidden' });
     await app.expect('The month chosen with the keyboard', () => start.inputValue(), `${Number(chosen) + 1}-12`);
 
-    await start.fill('2025-09');
+    await start.fill(`${year - 1}-09`);
     await app.button('Choose the end date', true, form).click();
     const ends = app.page.getByRole('dialog', { name: 'Choose the end date' });
     const months = ends.getByRole('group', { name: 'Months' }).getByRole('button');
     await app.button('Previous year', true, ends).click();
-    await app.sees('2025', ends);
+    await app.sees(String(year - 1), ends);
     await app.expect(
       'The months before the start',
       () => months.evaluateAll((all) => all.map((month) => month.ariaDisabled === 'true')),

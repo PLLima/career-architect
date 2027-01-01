@@ -224,158 +224,158 @@ export function MediaManagerView({
             >
               Visual Media Manager
             </h2>
-          <p className="cursor-text select-text text-xs text-text-muted">
-            Your profile photo and handwritten signature for resumes and cover
-            letters. Uploaded photos are cleaned of camera and location data.
-          </p>
-        </div>
+            <p className="cursor-text select-text text-xs text-text-muted">
+              Your profile photo and handwritten signature for resumes and cover
+              letters. Uploaded photos are cleaned of camera and location data.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-label="Upload profile photo file"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) {
-                void handlePhotoUpload(file);
-              }
-            }}
-          />
-          <input
-            ref={signatureInputRef}
-            type="file"
-            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
-            aria-label="Upload signature file"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) {
-                void handleSignatureUpload(file);
-              }
-            }}
-          />
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => photoInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            {busyAction === 'photo' ? 'Processing...' : 'Upload Profile Photo'}
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => signatureInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent disabled:opacity-50"
-          >
-            <FileSignature className="h-3.5 w-3.5" />
-            {busyAction === 'signature' ? 'Converting...' : 'Upload Signature'}
-          </button>
-          <DownloadAllButton
-            count={downloadable.length}
-            busy={saving.busyKey === 'all'}
-            disabled={saving.busyKey !== null}
-            onClick={() => void saving.save('all', () => saveMediaFiles(api, downloadable))}
-          />
-          {cloudinaryConfigured && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Upload profile photo file"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  void handlePhotoUpload(file);
+                }
+              }}
+            />
+            <input
+              ref={signatureInputRef}
+              type="file"
+              accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+              aria-label="Upload signature file"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  void handleSignatureUpload(file);
+                }
+              }}
+            />
             <button
               type="button"
-              disabled={busyAction !== null}
-              onClick={() => void handleSync()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:border-accent hover:text-text-primary disabled:opacity-50"
+              disabled={busyAction !== null || deleting}
+              onClick={() => photoInputRef.current?.click()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
-              <CloudDownload className="h-3.5 w-3.5" />
-              {busyAction === 'sync' ? 'Syncing...' : 'Sync from Cloud'}
+              <Upload className="h-3.5 w-3.5" />
+              {busyAction === 'photo' ? 'Processing...' : 'Upload Profile Photo'}
             </button>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div role="status" className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-success">
-          {notice}
-        </div>
-      )}
-      <LocalSaveNotice result={saving.result} error={saving.error} onDismiss={saving.dismiss} />
-
-      {loading ? (
-        <p className="text-xs text-text-muted">Loading visual assets...</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
-              Files ({browse.visible.length})
-            </h3>
-            <SortControls {...browse.sortProps} />
-          </div>
-          <BrowseBar itemNoun="media files" {...browse.barProps} />
-          {browse.pageItems.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-              No media files match the current filters.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
-              {browse.pageItems.map((asset) => (
-                <MediaAssetCard
-                  key={asset.local_filename}
-                  asset={asset}
-                  previewUrl={previewUrl(asset)}
-                  onEnlarge={() => setEnlarged(asset)}
-                  downloadControl={
-                    canDownload(asset) ? (
-                      <DownloadButton
-                        subject={describeAsset(asset).label}
-                        busy={saving.busyKey === asset.local_filename}
-                        disabled={saving.busyKey !== null || deleting}
-                        onClick={() =>
-                          void saving.save(asset.local_filename, () =>
-                            saveMediaFiles(api, [asset]),
-                          )
-                        }
-                      />
-                    ) : undefined
-                  }
-                  deleteControl={
-                    canDelete(asset) ? (
-                      <button
-                        type="button"
-                        aria-label={`Delete ${describeAsset(asset).label}`}
-                        title={`Delete ${describeAsset(asset).label}`}
-                        disabled={busyAction !== null || saving.busyKey !== null || deleting}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setToDelete(asset);
-                        }}
-                        className={`${iconButtonClass} ${deleteHoverClass}`}
-                      >
-                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </div>
-          )}
-          {browse.visible.length > PAGE_SIZE_OPTIONS[0] && (
-            <PaginationControls
-              label="Media pages"
-              itemNoun="media files"
-              {...browse.paginationProps}
+            <button
+              type="button"
+              disabled={busyAction !== null || deleting}
+              onClick={() => signatureInputRef.current?.click()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent disabled:opacity-50"
+            >
+              <FileSignature className="h-3.5 w-3.5" />
+              {busyAction === 'signature' ? 'Converting...' : 'Upload Signature'}
+            </button>
+            <DownloadAllButton
+              count={downloadable.length}
+              busy={saving.busyKey === 'all'}
+              disabled={saving.busyKey !== null || deleting}
+              onClick={() => void saving.save('all', () => saveMediaFiles(api, downloadable))}
             />
-          )}
-        </>
-      )}
+            {cloudinaryConfigured && (
+              <button
+                type="button"
+                disabled={busyAction !== null || deleting}
+                onClick={() => void handleSync()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:border-accent hover:text-text-primary disabled:opacity-50"
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                {busyAction === 'sync' ? 'Syncing...' : 'Sync from Cloud'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-success">
+            {notice}
+          </div>
+        )}
+        <LocalSaveNotice result={saving.result} error={saving.error} onDismiss={saving.dismiss} />
+
+        {loading ? (
+          <p className="text-xs text-text-muted">Loading visual assets...</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
+                Files ({browse.visible.length})
+              </h3>
+              <SortControls {...browse.sortProps} />
+            </div>
+            <BrowseBar itemNoun="media files" {...browse.barProps} />
+            {browse.pageItems.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
+                No media files match the current filters.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
+                {browse.pageItems.map((asset) => (
+                  <MediaAssetCard
+                    key={asset.local_filename}
+                    asset={asset}
+                    previewUrl={previewUrl(asset)}
+                    onEnlarge={() => setEnlarged(asset)}
+                    downloadControl={
+                      canDownload(asset) ? (
+                        <DownloadButton
+                          subject={describeAsset(asset).label}
+                          busy={saving.busyKey === asset.local_filename}
+                          disabled={saving.busyKey !== null || deleting}
+                          onClick={() =>
+                            void saving.save(asset.local_filename, () =>
+                              saveMediaFiles(api, [asset]),
+                            )
+                          }
+                        />
+                      ) : undefined
+                    }
+                    deleteControl={
+                      canDelete(asset) ? (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${describeAsset(asset).label}`}
+                          title={`Delete ${describeAsset(asset).label}`}
+                          disabled={busyAction !== null || saving.busyKey !== null || deleting}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setToDelete(asset);
+                          }}
+                          className={`${iconButtonClass} ${deleteHoverClass}`}
+                        >
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {browse.visible.length > PAGE_SIZE_OPTIONS[0] && (
+              <PaginationControls
+                label="Media pages"
+                itemNoun="media files"
+                {...browse.paginationProps}
+              />
+            )}
+          </>
+        )}
       </div>
 
       {toDelete && (

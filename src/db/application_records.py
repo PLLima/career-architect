@@ -18,6 +18,8 @@ from src.utils.application_status import check_stage_order
 # What only older records hold. What an older posting still says about how it was found is not
 # read any more once its application says it.
 NO_LONGER_STORED: Final = ("status", "appliedAt")
+# Original texts before translation: omitted from MongoDB when empty.
+OPTIONAL_ORIGINALS: Final = ("companyResearchOriginal", "notesOriginal")
 
 
 def read_text(record: Mapping[str, Any], key: str) -> str:

@@ -61,6 +61,7 @@ from src.api.profile_schemas import (
     validate_section_item_payload,
 )
 from src.db.application_records import (
+    OPTIONAL_ORIGINALS,
     in_current_form,
     read_applied_at,
     read_history,
@@ -94,7 +95,6 @@ _CORE_NAMES: Final = {
     name: name for name in ("name", "contact", "location", "metadata", "i18n_strings")
 }
 _STEPS: Final[Path] = ("statusHistory",)
-_OPTIONAL_ORIGINALS: Final = frozenset({"companyResearchOriginal", "notesOriginal"})
 
 
 def _problems_of(
@@ -245,7 +245,7 @@ def _application_rules(record: Fields) -> tuple[Fields, list[Problem]]:
     result = {
         name: value
         for name, value in result.items()
-        if not (name in _OPTIONAL_ORIGINALS and value == "")
+        if not (name in OPTIONAL_ORIGINALS and value == "")
     }
     return result, problems
 

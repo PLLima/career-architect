@@ -15,6 +15,7 @@ from bson.objectid import ObjectId
 
 from src.api.profile_schemas import (
     EMBEDDED_SECTION_NAMES,
+    OPTIONAL_CONTACT_FIELDS,
     ArchivedDocumentSchema,
     DocumentApplication,
     DocumentArchiveCollection,
@@ -255,7 +256,7 @@ class ProfessionalRepository:
         prof_oid = raw_doc["_id"]
 
         contact_dump = req.contact.model_dump()
-        for optional_key in ("phone", "website", "linkedin", "github"):
+        for optional_key in OPTIONAL_CONTACT_FIELDS:
             if contact_dump.get(optional_key) is None:
                 contact_dump.pop(optional_key, None)
 

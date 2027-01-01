@@ -185,6 +185,9 @@ def _required_email(raw: str) -> str:
 _CountryNames = Annotated[_Line, checked(check_country_names)]
 
 
+OPTIONAL_CONTACT_FIELDS: tuple[str, ...] = ("phone", "website", "linkedin", "github")
+
+
 class ContactInput(BaseModel):
     """Candidate contact block matching `professionals.contact`."""
 
@@ -200,7 +203,7 @@ class ContactInput(BaseModel):
         Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_github)] | None
     ) = None
 
-    @field_validator("phone", "website", "linkedin", "github")
+    @field_validator(*OPTIONAL_CONTACT_FIELDS)
     @classmethod
     def _blank_is_none(cls, val: str | None) -> str | None:
         return val or None

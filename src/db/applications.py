@@ -46,6 +46,7 @@ from src.api.profile_schemas import DocumentArchiveCollection
 from src.db.application_match import read_match, stored_match
 from src.db.application_records import (
     NO_LONGER_STORED,
+    OPTIONAL_ORIGINALS,
     as_utc,
     in_current_form,
     is_unsent,
@@ -98,8 +99,6 @@ _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
 
 # What an application holds until something was sent.
 _NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None}
-# Original texts before translation: omitted from MongoDB when empty.
-_OPTIONAL_ORIGINALS = ("companyResearchOriginal", "notesOriginal")
 
 
 def _id_text(value: Any) -> str | None:
@@ -447,7 +446,7 @@ class ApplicationRepository:
             }
             fields = {**moved, **change(current), "updatedAt": stored_now()}
             removed = [
-                name for name in _OPTIONAL_ORIGINALS if name in fields and not fields[name]
+                name for name in OPTIONAL_ORIGINALS if name in fields and not fields[name]
             ]
             kept = {name: value for name, value in fields.items() if name not in removed}
             update = {

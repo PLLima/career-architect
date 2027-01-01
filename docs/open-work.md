@@ -34,26 +34,28 @@ The [quick check](app-tests.md#quick-check) and the tests marked 💻 have to be
 | Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes |
 | Fedora, `.rpm` | **Open**, also that it installs TeX Live and Poppler | Not tried |
 | `.AppImage` | **Open** | Not tried |
-| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Passes, except for a mistake of the test, which is fixed |
+| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Updates pass; new install fails `NAV-5` only (window stayed `1028 × 749`) |
 | macOS, `.dmg` | **Open:** Gatekeeper, and MacTeX and Homebrew found from the Finder | Passes |
 
 The window on Linux and macOS draws its pages with WebKit, another engine than that of the browser in which the program tests.
 
 ## The installer test on GitHub
 
-**Try the Installers** ran for the second time on December 30, 2026, with `v3.2.0`. 10 of 12 jobs passed, among them every update. For the first time, the app was tried on a real Windows: it installs, starts, knows the person, updates from `v2.3.0` and `v3.1.0`, and leaves nothing behind.
+**Try the Installers** ran for the third time on January 1, 2027, with `v3.3.0` (run `53084280368`). 10 of 12 jobs passed, among them every update (from `v2.3.0` and `v3.2.0`) and all Ubuntu and macOS runs.
 
-| | New installation | Over `v3.1.0` | Over `v2.3.0` |
+| | New installation | Over `v3.2.0` | Over `v2.3.0` |
 | :--- | :---: | :---: | :---: |
 | macOS `.dmg` | ✅ | ✅ | ✅ |
 | Ubuntu `.deb` | ✅ | ✅ | ✅ |
 | Windows `.exe` and `.msi` | ❌ NAV-5 only | ✅ | ✅ |
 
-**NAV-5 failed because of the test,** and is fixed. On Windows, the app has a second window that nobody sees, which its framework uses for messages. The test asked Windows for "the main window", got that one, and made it smaller instead of the app. It looks for the window with the name of the app now, and says which size it found when a window stays large. This was tried in Wine with two windows of the same kind.
+**What NAV-5 showed on Windows:** the test found a window named "Career Architect" and called `SetWindowPos` to shrink it, yet the window stayed at `1028 × 749` pixels (waiting 10 seconds) on both `.exe` and `.msi`. All other checks on those runners (`INS-1`, `INS-2`, `INS-4`, `SAF-6`, `UPD-2`) passed.
 
-**To do:** once this is on GitHub, select **Actions → Try the Installers → Run workflow** again, and note here whether NAV-5 passes on Windows.
+**To do:** investigate why `shrink_window` in `scripts/installer_check/systems.py` leaves the Windows window at `1028 × 749` (for example, `FindWindowExW` matching a hidden window of the same title without checking `IsWindowVisible`, the window opening maximized or clamped to the runner's `1024 × 768` screen without `SW_RESTORE`, or `SetWindowPos` needing explicit target dimensions such as `480 × 480` rather than `1 × 1`), then re-run **Try the Installers**.
 
-**The first run** was on December 29, 2026, with `v3.1.0`. 5 of 12 jobs passed, and all that failed was in the test, too. What is worth knowing from it:
+**Earlier runs:**
+- **Second run (December 30, 2026, `v3.2.0`):** 10 of 12 jobs passed (same pattern: `NAV-5` failed on new Windows `.exe` and `.msi`). Updating the test to match the app window title and report the actual window size produced the `1028 × 749` reading above.
+- **First run (December 29, 2026, `v3.1.0`):** 5 of 12 jobs passed, and all that failed was in the test. What is worth knowing from it:
 
 - All programs on GitHub's Windows computers have the rights of an administrator, and WebView2 has ignored the variable of the driver for such programs since version 150. A policy of that computer allows it, only while a window is tested.
 - The driver opens only windows of its own version, and WebView2 is updated apart from Edge. If the two differ, the program fetches the driver that fits from Microsoft.

@@ -13,6 +13,7 @@ The versions of what is ahead are targets, not promises. Each finished batch is 
 
 - [Next: settings and the first start](#next-settings-and-the-first-start)
 - [The Job Digest](#the-job-digest)
+- [Email Signature Generator & Updater](#email-signature-generator--updater)
 - [Later](#later)
 - [Phase 4: several people](#phase-4-several-people)
 - [Smaller ideas](#smaller-ideas)
@@ -99,6 +100,33 @@ Until there are settings, the digest looks for the active focus areas of the Car
 | **AI** | None. The match of a job begins in **Applications**, one at a time | The same: a match for every new job would cost too much |
 
 One rule should hold for every answer: a posting that does not say something is never hidden for it. It stays, and says "Not stated".
+
+## Email Signature Generator & Updater
+
+Planned for late Phase 3 or early Phase 4, living under **Career Database → External Profiles** alongside GitHub and LinkedIn (copy-only, with no email account credentials stored and no automatic writes to external mail servers).
+
+### What it generates from the Career Database
+
+- **Single source of truth:** pulls your full name, email address, formatted international phone number, location, portfolio link, LinkedIn, GitHub, and current headline or student/job title directly from **Profile Core** and active entries, so your signature never falls behind a new role, degree, phone number, or link.
+- **Out-of-date reminders:** when you save changes in Profile Core (such as a new phone number, location, or link) or update an active degree or experience, the saved-changes notice can remind you that your email signature may need an update and lead straight to it.
+- **Single-language and multilingual layouts:** supports one language or a stacked multilingual title block (for example, a bold primary title line with secondary translations underneath in muted smaller type, using your configured languages).
+- **Signature variants and toggles:** lets you keep a full signature (for applications and first outreach) and a compact reply signature, choosing accent color, layout style (left accent bar, horizontal divider, or optional small profile photo), and which fields appear (phone, location, links, optional disclaimer).
+- **Email-client-safe HTML and plain text:** generates deterministic, table-based HTML with inline CSS only (no `<style>` blocks, flexbox, or external scripts), explicit line heights, web-safe fonts, and dark-mode-safe neutral colors, without needing AI. Includes a live **Light & Dark preview toggle**, a plain-text fallback, and warnings for client quirks (such as Gmail's 10,000-character HTML cap or clients that block remote images).
+- **Three copy/export actions:**
+  - **Copy formatted signature** (`text/html` + `text/plain` on the clipboard) to paste straight into rich editors such as Gmail, Outlook, Apple Mail, and Proton Mail
+  - **Copy HTML source** and **Save `.html` file** for clients that take raw HTML or a signature file (such as Thunderbird or Roundcube)
+  - **Copy plain text** for plain-text mailers and mobile apps that strip HTML
+
+### Step-by-step update guides (web, desktop, and mobile)
+
+Because external email providers do not allow safe automatic signature writes from a local desktop app, the view includes concise, searchable step-by-step instructions grouped by provider and platform, highlighting where mobile syncs from the web and where mobile supports plain text only:
+
+- **Gmail:** Web (Settings → See all settings → Signature → paste formatted HTML) and Android/iOS (noting that Gmail mobile has a separate plain-text-only mobile signature and leaves the web HTML signature untouched when blank).
+- **Outlook / Microsoft 365:** Outlook on the web, New Outlook (Windows/macOS), Classic Outlook desktop, and Outlook mobile (noting synced roaming signatures vs. per-device mobile settings).
+- **Apple Mail:** macOS (Settings → Signatures, unchecking "Always match my default message font" before pasting) and iOS/iPadOS (Settings → Apps → Mail → Signature, noting iOS formatting quirks and plain-text fallback).
+- **Mozilla Thunderbird:** Desktop (Account Settings → "Use HTML" or attaching the exported `.html` file) and Thunderbird for Android (plain text).
+- **Proton Mail, iCloud Mail, Fastmail, Yahoo Mail, Zoho Mail, and university/work webmail (Roundcube, SOGo):** short verified paths with HTML-support notes.
+- **Optional local checklist:** lets you label where you keep signatures (such as "Personal Gmail" or "School webmail", with no passwords or account tokens) and shows which ones have not been refreshed since your last Profile Core change.
 
 ## Later
 

@@ -1,5 +1,5 @@
 import { MapPin } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { countOf } from '../../utils/countOf';
 import { Fact } from '../ui/Fact';
 
@@ -19,9 +19,17 @@ export function JobPlaces({
   if (places.length === 0) {
     return null;
   }
+  const visible = showsAll ? places : places.slice(0, SHOWN);
   return (
     <>
-      <Fact icon={MapPin}>{(showsAll ? places : places.slice(0, SHOWN)).join(' · ')}</Fact>
+      <Fact icon={MapPin}>
+        {visible.map((place, index) => (
+          <Fragment key={place}>
+            {index > 0 && ' · '}
+            <bdi>{place}</bdi>
+          </Fragment>
+        ))}
+      </Fact>
       {hidden > 0 && (
         <button
           type="button"

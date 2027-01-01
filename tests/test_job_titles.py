@@ -152,6 +152,55 @@ class ShortTitleTest(unittest.TestCase):
                 named = short_title(said, ("Acme",), ("Toulouse",), with_kind=True)
                 self.assertEqual(named, shown)
 
+    def test_quotes_and_repeated_phrases(self) -> None:
+        """Outer quotes, repeated trailing/leading phrases, and glued tails are removed."""
+        self._shows(
+            {
+                'stage "Développement d\'une solution Moving Target Defense pour une plateforme'
+                ' Kubernetes" F/H':
+                    "Développement d'une solution Moving Target Defense pour une plateforme"
+                    " Kubernetes",
+                "Offre de Stage : « Développement d’un système embarqué « wearable » pour le"
+                " retour sensoriel » - de 4 à 6 mois (H/F)":
+                    "Développement d’un système embarqué « wearable » pour le retour sensoriel",
+                "2027 Data Center Engineering Operations Technician Intern,"
+                " Data Center Engineering Operations":
+                    "2027 Data Center Engineering Operations Technician",
+                "Senior Channel Marketing Specialist, Channel Marketing":
+                    "Senior Channel Marketing Specialist",
+                "Software Development Engineer, AWS ElastiCache, ElastiCache":
+                    "Software Development Engineer, AWS ElastiCache",
+                "Compliance - Compliance Marketing Review - Associate":
+                    "Compliance Marketing Review - Associate",
+                "Stagiaire PMO Data/ IA Factory F/H Nanterre, Ile-de-France, France"
+                " Nanterre, Ile-de-France, France ENGINEERING / DESIGN":
+                    "PMO Data/ IA Factory",
+                'Ingénieur IA : modèles "System One" / "Jev" (F/H)':
+                    'Ingénieur IA: modèles "System One" / "Jev"',
+                "C++, C - Lead Developer": "C++, C - Lead Developer",
+            },
+            places=("Nanterre, Ile-de-France, France",),
+        )
+        self.assertEqual(
+            short_title(
+                'stage "Développement plateforme Kubernetes" F/H',
+                ("Acme",),
+                ("Paris",),
+                with_kind=True,
+            ),
+            "Stage Développement plateforme Kubernetes",
+        )
+        self.assertEqual(
+            short_title(
+                "2027 Data Center Engineering Operations Technician Intern,"
+                " Data Center Engineering Operations",
+                ("Acme",),
+                ("Paris, FRA",),
+                with_kind=True,
+            ),
+            "2027 Data Center Engineering Operations Technician Intern",
+        )
+
     def test_nothing_to_read(self) -> None:
         """Whatever a list has as a title comes back."""
         for title in ("", "-", "H/F", "2027", "()"):

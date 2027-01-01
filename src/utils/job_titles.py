@@ -81,6 +81,17 @@ _SPLIT: Final = re.compile(
 _IN_WORD: Final = re.compile(r"(?<=\w)\(([\w.·/-]{1,8})\)")
 _HELD: Final = str.maketrans({"\ue000": "(", "\ue001": ")"})
 _MARKS: Final = " \t-–—|·•:,;/&_*"
+# Enclosing quotes around a whole title or part (straight, curly, French guillemets, CJK).
+_QUOTE_PAIRS: Final = (
+    ('"', '"'), ("'", "'"), ("«", "»"), ("«", "”"), ("«", '"'),
+    ("“", "”"), ("‘", "’"), ("„", "“"), ("„", "”"), ("「", "」"), ("『", "』"),
+)  # fmt: skip
+# Generic role words that may appear both before and after a comma without being a duplicate team.
+_GENERIC_ROLE: Final = words_of(
+    "engineer developer manager director analyst specialist associate lead intern consultant"
+    " technician coordinator officer architect scientist researcher assistant ingenieur developpeur"
+    " responsable charge consultant technicien analyste"
+)
 # What a card says about the kind of a job; "unclear" is no such thing.
 _SHOWN_KINDS: Final[tuple[JobLevel, ...]] = tuple(one for one in EVERY_LEVEL if one != "unclear")
 _LENGTH_AT_END: Final = re.compile(rf"\s+(?:{_LENGTH.pattern})$", re.IGNORECASE)
@@ -126,6 +137,74 @@ def _words_in(text: str) -> list[str]:
         word for word in re.findall(r"[^\W_]+[+#]*", nfkd_key(text))
         if word not in _SAY_NOTHING and not word.isdigit()
     ]  # fmt: skip
+
+
+def _phrase_words(text: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"[^\W_]+[+#]*", nfkd_key(text)))
+
+
+def _contains_phrase(whole: tuple[str, ...], part: tuple[str, ...]) -> bool:
+    """Whether `part` appears as a contiguous word sequence inside `whole`."""
+    size = len(part)
+    if size == 0 or size > len(whole):
+        return False
+    return any(whole[at:at + size] == part for at in range(len(whole) - size + 1))
+
+
+def _is_redundant_phrase(candidate: str, others: Sequence[str], *, allow_single: bool) -> bool:
+    """Whether `candidate` repeats a phrase already stated in one of `others`."""
+    words = _phrase_words(candidate)
+    if not words:
+        return False
+    for other in others:
+        other_words = _phrase_words(other)
+        if words == other_words:
+            return True
+        if len(words) >= 2 and _contains_phrase(other_words, words):
+            return True
+        if allow_single and len(words) == 1:
+            word = words[0]
+            if len(word) >= 5 and word not in _GENERIC_ROLE and word in other_words:
+                return True
+    return False
+
+
+def _is_balanced_wrap(text: str, opener: str, closer: str) -> bool:
+    """Whether `opener` at index 0 closes only at the very last character."""
+    if not (len(text) >= 2 and text[0] == opener and text[-1] == closer):
+        return False
+    inner = text[1:-1]
+    if opener == closer:
+        return opener not in inner
+    depth = 0
+    for index, char in enumerate(text):
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0 and index < len(text) - 1:
+                return False
+    return depth == 0
+
+
+def _unquote(text: str) -> str:
+    """Strip quote marks that enclose the whole text (or its subject after a leading kind)."""
+    cleaned = text.strip()
+    changed = True
+    while changed and len(cleaned) >= 2:
+        changed = False
+        for opener, closer in _QUOTE_PAIRS:
+            if _is_balanced_wrap(cleaned, opener, closer):
+                cleaned = cleaned[1:-1].strip()
+                changed = True
+                break
+    # Also unwrap a quoted subject right after a leading kind: 'Stage "Subject"' -> 'Stage Subject'.
+    if count := _kind_before(cleaned):
+        prefix, tail = cleaned[:count].rstrip(), cleaned[count:].lstrip()
+        unwrapped = _unquote(tail) if tail != cleaned else tail
+        if unwrapped != tail and unwrapped:
+            return f"{prefix} {unwrapped}"
+    return cleaned
 
 
 def without_genders(title: str) -> str:
@@ -224,15 +303,31 @@ class _Title:
         plain = _REFERENCE.sub(" ", plain)
         return not _words_in(plain) or self._is_shown_place(plain.strip(_MARKS))
 
+    def without_glued_tail(self, title: str) -> str:
+        """Cut off a list's own place and department glued right after H/F or F/H."""
+        for match in _GENDERS.finditer(title):
+            before = title[:match.start()].strip(_MARKS)
+            after = title[match.end():].strip()
+            if not (before and after):
+                continue
+            lead = re.split(r"\s{2,}|\s[-–—|]\s", after, maxsplit=1)[0]
+            first_chunk = lead.split(",", 1)[0].strip()
+            is_known = place_key(first_chunk.replace("-", " ")) in self._named
+            if first_chunk and (is_known or self._is_shown_place(first_chunk)):
+                return title[:match.end()]
+        return title
+
     def without_ends(self, text: str, *, with_kind: bool) -> str:
         """
-        A part without what is shown behind its last commas, such as "Uganda", and without a
-        kind of job in front of its first one.
+        A part without what is shown behind its last commas, such as "Uganda", without a
+        kind of job in front of its first one, and without trailing repeated phrases.
         """
         listed = re.split(r",\s+", text)
-        while len(listed) > 1 and (
-            self._is_shown_place(listed[-1]) or self._is_told(listed[-1], with_kind=with_kind)
-        ):
+        while len(listed) > 1 and any((
+            self._is_shown_place(listed[-1]),
+            self._is_told(listed[-1], with_kind=with_kind),
+            _is_redundant_phrase(listed[-1], listed[:-1], allow_single=True),
+        )):
             listed.pop()
         while len(listed) > 1 and listed[0] and self._is_told(listed[0], with_kind=with_kind):
             listed.pop(0)
@@ -286,10 +381,36 @@ def _tidied(text: str) -> str:
     plain = _LOOSE_ENDING.sub("/", _LARGE_ARTICLE.sub(lambda one: one[0].lower(), text))
     if is_shouted(plain) and len(_words_in(plain)) > 1:
         plain = in_small_letters(plain)
-    return " ".join(plain.split())
+    return _unquote(" ".join(plain.split()))
+
+
+def _dedup_parts(parts: list[_Part]) -> list[_Part]:
+    """Drop parts whose whole phrase is already contained in another kept part."""
+    kept: list[_Part] = []
+    for index, part in enumerate(parts):
+        if part.before in ("(", "["):
+            kept.append(part)
+            continue
+        others = [
+            other.text
+            for pos, other in enumerate(parts)
+            if pos != index and other.before not in ("(", "[")
+        ]
+        if others and _is_redundant_phrase(
+            part.text, others, allow_single=index in (0, len(parts) - 1)
+        ):
+            # When two parts are identical, keep the first one.
+            earlier = [other.text for other in kept if other.before not in ("(", "[")]
+            if _phrase_words(part.text) in {_phrase_words(one) for one in earlier}:
+                continue
+            if not any(_phrase_words(part.text) == _phrase_words(one) for one in others):
+                continue
+        kept.append(part)
+    return kept
 
 
 def _kept(parts: Sequence[_Part], about: _Title, *, with_kind: bool) -> Iterator[_Part]:
+    cleaned: list[_Part] = []
     for part, following in zip(parts, [*parts[1:], None], strict=True):
         if about.says_nothing_new(part, with_kind=with_kind):
             continue
@@ -300,7 +421,10 @@ def _kept(parts: Sequence[_Part], about: _Title, *, with_kind: bool) -> Iterator
                 is_end = following is None or following.before not in ("(", "[", "")
                 text = _leading_time(_without_kind_around(text, at_end=is_end))
             text = _LENGTH_AT_END.sub("", text)
-        yield _Part(part.before, _tidied(text))
+        tidied = _tidied(text)
+        if tidied:
+            cleaned.append(_Part(part.before, tidied))
+    yield from _dedup_parts(cleaned)
 
 
 @lru_cache(maxsize=20_000)
@@ -316,22 +440,23 @@ def short_title(
     the places and, unless it is asked for, the kind of job. A title that would lose its meaning
     stays as it is.
     """
-    plain = without_genders(title).removesuffix(" .").strip(_MARKS).rstrip(_MARKS + "(")
+    about = _Title(companies, places)
+    plain = without_genders(about.without_glued_tail(title)).removesuffix(" .")
+    plain = _unquote(plain.strip(_MARKS).rstrip(_MARKS + "("))
     plain = _BEFORE_COMMA.sub(", ", plain)
     if not _words_in(plain):
         return title
     if is_shouted(plain, least=5 if len(_words_in(plain)) > 1 else 7):
         plain = in_small_letters(plain)
     parts = _parts_of(_IN_WORD.sub("\ue000\\1\ue001", plain))
-    about = _Title(companies, places)
     # Two kinds, such as "Stage ou alternance", are more than a card shows.
     ways = (True,) if with_kind or len(levels_of(title)) > 1 else (False, True)
-    tried = (_joined(_kept(parts, about, with_kind=way)) for way in ways)
+    tried = (_unquote(_joined(_kept(parts, about, with_kind=way))) for way in ways)
     # One word is little without the kind of job: "Marketing Intern", but "Koch".
     names_kind = without_kinds(plain, _SHOWN_KINDS) != plain
     least = _LEAST_WORDS if names_kind else 1
-    short = next((one for one in tried if len(_words_in(one)) >= least), _joined(parts))
-    short = short.translate(_HELD)
+    short = next((one for one in tried if len(_words_in(one)) >= least), _unquote(_joined(parts)))
+    short = _unquote(short.translate(_HELD))
     years = [one for one in _YEAR.findall(title) if one not in short]
     if years and not terms_in_lines(title, ()).starts:
         short = f"{short} ({years[0]})"

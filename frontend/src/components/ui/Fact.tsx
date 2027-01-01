@@ -1,10 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 interface FactProps {
   icon: LucideIcon;
   /** Language of the words, when it is not that of the interface. */
   lang?: string;
-  children: string;
+  children: ReactNode;
 }
 
 /** One fact on a card, such as a place or a day, with its icon. */

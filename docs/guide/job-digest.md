@@ -51,7 +51,7 @@ The first time, say what you look for, and select **Look for Jobs**. After that,
 - **Save** it for later, or put it aside with **Not for Me**. Both can be undone.
 - **Add to Applications** takes the posting along. **Write a Resume** also opens the Document Studio with it. Both are in the details and below the posting.
 
-**Names are tidied.** Many lists put the kind of job, the place and the company into the title, or write a company in capital letters. The card leaves out what it says elsewhere, and the details have the title and the company as they were published. The filter **Company** has one entry for a group with all its branches, which you also find by the name of a branch. An application takes the tidy names, too, with the kind of job in its title. The text of the posting stays as it is.
+**Names and locations are tidied.** Many lists put the kind of job, the place, quotation marks, repeated team names, and the company into the title, or write companies and cities in capital letters with mixed separators. The card leaves out what it says elsewhere, formats locations uniformly (such as `City, Country · City, Country`, adapted for scripts like Arabic and Chinese), and the details keep the title and company as they were published. The filter **Company** has one entry for a group with all its branches, which you also find by the name of a branch. An application takes the tidy names, too, with the kind of job in its title. The text of the posting stays as it is.
 
 A job that two lists show is there once, with both sources.
 

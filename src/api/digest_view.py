@@ -45,6 +45,7 @@ from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS
 from src.utils.narrowed_lists import english_name
 from src.utils.open_yourself import CLOSED_SITES, search_sites
+from src.utils.shown_places import shown_places
 
 _WAS_READ = frozenset({"read", "partly"})
 _HAS_PROBLEM = frozenset({"partly", "refused", "failed", "gone"})
@@ -274,7 +275,7 @@ class DigestNow:
             "shown_title": shown.title,
             "shown_company": shown.company,
             "company_group": shown.group,
-            "places": list(job.places),
+            "places": list(shown_places(job.places)),
             "countries": list(job.countries),
             "where": [
                 JobPlace(country=place.country, region=place.region)

@@ -8,6 +8,7 @@ What is planned, in this order, with the ideas and decisions so far. What is fin
 | 2 | `v2.0.0` to `v2.4.0` | Finished | Career Database, Career Intake, GitHub, LinkedIn |
 | 3 | from `v2.5.0` | Since December 24, 2026 | Applications, the Job Digest, settings, help with forms |
 | 4 | `v4.0` | Planned | Several people |
+| Beyond 4 | Later | Idea | Statistics and insights (personal and admin) |
 
 The versions of what is ahead are targets, not promises. Each finished batch is released on its own, so a phase spans several releases.
 
@@ -16,6 +17,7 @@ The versions of what is ahead are targets, not promises. Each finished batch is 
 - [Email Signature Generator & Updater](#email-signature-generator--updater)
 - [Later](#later)
 - [Phase 4: several people](#phase-4-several-people)
+- [Beyond Phase 4: statistics and insights](#beyond-phase-4-statistics-and-insights)
 - [Smaller ideas](#smaller-ideas)
 
 ## Next: settings and the first start
@@ -43,6 +45,7 @@ The versions of what is ahead are targets, not promises. Each finished batch is 
 - The model to start with, the Free Tier, and the models of Ollama
 - The page limit of resumes and the number of projects on the website, which are in **Profile Core** today
 - The form of dates, the region, and the theme
+- **App view mode (Simplified, Neutral, or Detailed):** 2 or 3 interface complexity presets so different kinds of users see only the level of detail they want — for example, **Simplified** (core actions, essential fields, and fewer badges or advanced options), **Neutral** (balanced default with primary metadata and common filters), and **Detailed** (full breakdowns, diagnostics, extra metadata, and advanced controls visible inline without expanding); stored with the user's preferences and changeable anytime without altering stored records
 - What is masked before a cloud model sees it
 - A copy of the Career Database as a file, and reading one back
 - Keyboard shortcuts, and asking the first questions again
@@ -55,12 +58,13 @@ The versions of what is ahead are targets, not promises. Each finished batch is 
 
 The app never blocks the start with one long questionnaire. Each view has its own short questions with pictures, once, and each answer can be changed in **Settings**.
 
-1. **Document Studio**
+1. **First start (app-wide):** preferred interface view mode (**Simplified**, **Neutral**, or **Detailed**, shown with short visual previews and defaulting to **Neutral** if skipped), alongside the app language.
+2. **Document Studio**
    - *Layout:* 4 to 6 layouts to choose from, tested and written by the app, with colors and fonts
    - *Details:* pairs of examples for the density of bullets, the emphasis of numbers, dates and dividers
    - *Voice:* pairs of examples for how results are told, and for the opening of a letter. They become short instructions, not long texts.
-2. **GitHub and LinkedIn:** the layout of the profile README, and the tone, length, hashtags and languages of LinkedIn texts. Today's preferences are in one place each (`README_STYLE`, `LINKEDIN_STYLE`).
-3. **Job Digest:** fields, kinds of jobs, places, pay, work permits and languages, with [suggestions for each](#what-the-settings-should-ask).
+3. **GitHub and LinkedIn:** the layout of the profile README, and the tone, length, hashtags and languages of LinkedIn texts. Today's preferences are in one place each (`README_STYLE`, `LINKEDIN_STYLE`).
+4. **Job Digest:** fields, kinds of jobs, places, pay, work permits and languages, with [suggestions for each](#what-the-settings-should-ask).
 
 ## The Job Digest
 
@@ -144,6 +148,40 @@ Whatever runs without a person keeps the promise of being [safe to stop at any m
 - **A start without a database:** an existing resume or a LinkedIn export becomes a checked career record, with questions about seniority and privacy.
 - **Layouts and models:** the full set of layouts, and a choice between a local model, one's own key and a paid service. LaTeX runs in a sandbox.
 - **Privacy law (GDPR, LGPD):** export of one's own data, and deletion of the account with everything in it.
+
+## Beyond Phase 4: statistics and insights
+
+A dedicated **Statistics** view is planned for after the current four phases. It turns stored operational and historical data that is rarely inspected today into filterable charts, summaries, and drill-down tables, with personal metrics for every user and aggregate platform metrics restricted to system administrators once multi-user accounts and roles exist.
+
+### Access scopes and privacy
+
+- **Personal scope (every user):** shows only the signed-in user's own Career Database, documents, applications, and Job Digest statistics.
+- **User-group and all-users scopes (system admins only):** available only after Phase 4 introduces accounts, roles, and server-side authorization. Admins can compare metrics across all users or within filtered user groups and cohorts (such as target field, country, career stage, or admin-defined groups).
+- **Privacy safeguards:** cross-user and group statistics expose aggregated counts and distributions only — never raw job postings, answers, notes, or career texts — and enforce a minimum cohort size so small groups cannot identify an individual.
+
+### Job Digest performance and source health
+
+- **Run duration statistics:** average, maximum, minimum, and standard deviation — plus median and 95th percentile so occasional slow runs do not skew the average — of Job Digest look duration per user, per user group (admin), and across all users (admin).
+- **Data prerequisite:** `jobDigests.look` currently overwrites the previous run and keeps only the most recent `startedAt` and `finishedAt`. Tracking historical run-time distributions requires an append-only run log (such as `digestRuns`) recording each look's start and end timestamps, outcome (`finished`, `stopped`, `timed_out`, `offline`, `overtaken`), lists read, pages opened, new jobs found, and jobs left out due to the cap.
+- **Source and conversion metrics:** share of sources by status (`read`, `partly`, `refused`, `failed`, `gone`), fitting-job yield per source, rate-limit (`429`) and dead-link (`404`/`410`) trends across the catalog (useful to admins for detecting broken job boards), and funnel conversion from found jobs to saved jobs and tracked applications.
+
+### Applications, sources, and outcomes
+
+- **"Found through" breakdown:** pie or donut charts showing the share of applications by `source` (`job_digest`, `company_site`, `job_board`, `social_network`, `search`, `event`, `recruiter`, `referral`, `school`, `other`) per user, per user group (admin), and across all users (admin), with optional breakdowns by submission `channel` and `sentDocuments` (resume only vs. resume and cover letter).
+- **Application counts and funnel:** open vs. closed application totals, counts by current `stage` and `state`, stage-to-stage progression rates (for example, `documents` → `assessment` → `interview` → `offer`), response vs. `no_answer` rates, and elapsed days between steps calculated from `statusHistory[].date`.
+- **Match score and gap analysis:** distributions of `matchScore.score` grouped strictly within the same `methodVersion` (never mixing two scoring methods), comparison of match scores against advancing past document review, and ranked lists of requirements or tools most often marked `missing` vs. `met` across postings.
+
+### Documents and Career Database usage
+
+- **Document counts and patterns:** counts of saved documents by pattern (`master_cv`, `generalist_online_resume`, `targeted_resume`, `networking_resume`, `cover_letter`), target language, target country, and time period; how often each Career Database entry appears in `resumeChoice.entries` (showing most-reused vs. unused experiences and projects); and optional generation telemetry (auto-repair frequency and Cloud vs. Free Tier vs. Local Ollama share, if logged).
+- **Career Database balance:** entry counts per section, translation coverage across configured languages, active vs. inactive focus areas, and skills linked through `techStackRefs` vs. unlinked skills.
+- **Admin operational overview (Phase 4+):** active users over time; total looks, documents, and applications per period; and storage footprint trends.
+
+### Filters, sorting, pagination, and accessibility
+
+- **Shared browse controls:** statistics views and drill-down tables use the app's shared browse components — one main line of filters with the rest under **More filters**, sorting on the same line as each section title, and pagination on every ranked list or table (such as top-yielding sources, most-used career entries, skill-gap rankings, individual digest runs, and admin group tables).
+- **Filters:** date ranges using the app's own calendar (never the browser's native date input), country, language, document pattern, application source, channel, open/closed state, stage, and (for admins) user or cohort filters.
+- **Accessibility and view modes:** every chart pairs with a keyboard-accessible data table and plain-text summary (WCAG 2.1 AA), uses high-contrast colorblind-safe palettes without relying on color alone, respects `prefers-reduced-motion`, and adapts to the active app view mode (headline counts and main charts in **Simplified**; standard deviations, percentiles, and drill-down tables in **Detailed**).
 
 ## Smaller ideas
 

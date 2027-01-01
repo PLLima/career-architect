@@ -64,14 +64,12 @@ The window on Linux and macOS draws its pages with WebKit, another engine than t
 
 The owner did DIG-13, DIG-14, NAV-2, PUB-6, PUB-12 and TRK-34 on Ubuntu on December 29, 2026, before `v3.2.0`, and all of them pass.
 
-On January 1, 2027, the owner did DIG-1, DIG-4, DIG-13, DIG-14, DIG-15, DIG-18, TRK-8, TRK-29, TRK-33, TRK-38, TRK-39, NAV-11, SEC-8, SEC-22, PUB-8, INT-9 and EDT-8 on Ubuntu (`.deb`), and all of them pass. Four problems noticed during that run — vertical overscroll in LinkedIn, quoted or repeated job titles and mixed location formats, pasting split-pane job search pages, and deleting visual media — were fixed right after.
+On January 1, 2027, the owner did DIG-1, DIG-4, DIG-13, DIG-14, DIG-15, DIG-18, TRK-8, TRK-29, TRK-33, TRK-38, TRK-39, NAV-11, SEC-8, SEC-22, PUB-8, INT-9 and EDT-8 on Ubuntu (`.deb`), and all of them pass. Four problems noticed during that run — vertical overscroll in LinkedIn, quoted or repeated job titles and mixed location formats, pasting split-pane job search pages, and deleting visual media — were fixed right after, and the owner's follow-up check of MED-5, LinkedIn scrolling, tidied job titles and locations, and split-pane copy-paste passed on January 1, 2027 (noting the split-pane copy-paste limitation under Known limits).
 
-The tests below have no result by hand yet, or need a quick re-check after those fixes. A program does what it can of each.
+The tests below have no result by hand yet. A program does what it can of each.
 
 | Tests | What a person looks at |
 | :--- | :--- |
-| **MED-5** | Deleting a profile photo or signature file on real Cloudinary, then uploading the usual file again |
-| **DIG-4, DIG-14, NAV-5** | Tidied job titles and locations, pasting a split-pane job search page (such as Indeed), and checking that LinkedIn no longer scrolls past the bottom |
 | PUB-6, PUB-12 | Enlarged documents in the installed window on Windows and macOS |
 | SAF-10, SAF-11, GIT-8 | Forms and the profile README that come back |
 | SEC-2 | Bold and italic words |

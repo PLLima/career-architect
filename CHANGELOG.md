@@ -7,6 +7,7 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 
 | Version | Date | In short |
 | :--- | :--- | :--- |
+| [v3.3.0](#v330) | January 1, 2027 | The Job Digest for every kind of work, tidy names and locations, Visual Media deletion |
 | [v3.2.0](#v320) | December 30, 2026 | The Job Digest, a match for every application, readable previews |
 | [v3.1.0](#v310) | December 29, 2026 | Links to many more job sites, and whole lists of jobs |
 | [v3.0.0](#v300) | December 28, 2026 | Match, stages in any order, learning from earlier applications |
@@ -20,6 +21,56 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 | [v2.0.0](#v200) | December 22, 2026 | Career Database, Career Intake, GitHub, LinkedIn |
 | [v1.1.0](#v110) | December 14, 2026 | Free Tier, shorter prompts |
 | [v1.0.0](#v100) | December 13, 2026 | Document Studio |
+
+## v3.3.0
+
+January 1, 2027
+
+There is nothing to do before you update from `v3.0.0` or later. If you come from `v2.5.0` or older, read [Before You Update to v3.0.0](docs/install.md#before-you-update-to-v300) first.
+
+A list that you are adding and choices under **What You Look For** that you did not save yet can be lost with this update, so save them first.
+
+### Added
+
+- The Job Digest is for every kind of work: 45 fields and nine kinds of jobs, from internships and apprenticeships to leading positions and volunteering.
+- It reads about 3,590 employers and 137 job sites on every continent, among them public employment services.
+- **What You Look For** has regions inside a country, remote or hybrid work, pay, start, length, languages, work permits and how recent a job is. The list of found jobs can be filtered and sorted by the same details.
+- What a job does not state never leaves it out. It is shown with a note.
+- 940 sites that let no program read them are prepared as searches to open yourself, by sector, with filters. A page that you copy at any of them is recognized.
+- A list that you add is read once before it is added. The app says how many jobs it has and names some, or says why it cannot be read.
+- Job postings are sorted into their parts without AI, in Applications too. You can still do it again with AI.
+- Every application with a posting has a first fit that costs nothing, until you calculate the match with AI.
+- The Main Menu says how many applications wait for you, and when jobs were last looked for.
+- In **Visual Media**, each profile photo or signature file can be deleted from your computer and Cloudinary after confirmation.
+
+### Changed
+
+- You can look for jobs as often as you want. A look reads many sites at the same time, and the newest jobs come first.
+- Companies, job titles and locations have tidy names, the filter groups the branches and spellings of a company, and locations use a uniform format adapted to each script.
+- Found jobs, the entries of the Career Database and saved documents are cards like those in Applications.
+- Where to look, and whether the app looks once a day by itself, are together under **Where and When to Look**.
+- stage.fr is no longer read, because its terms forbid it. It is a search to open yourself.
+- **System Diagnostics** says in plain words how each part is doing.
+
+### Fixed
+
+- Lists of some employers were cut off at 100 jobs, and are read to their end.
+- One slow site no longer holds up the whole look.
+- Jobs in Ivory Coast are found however its name is written, and towns that share a name are placed in the right country more often.
+- The app no longer says that there is no connection when only the time ran out.
+- A new job whose page is already gone no longer appears under **Closed**.
+- Pasting a split-pane job search page keeps the job list instead of collapsing to the open posting or letting apply buttons overwrite the selected job.
+- LinkedIn and other scrollable views no longer scroll past the bottom of the window.
+- In narrow windows, the title and the close button of a dialog share a line, and an enlarged document fits the window.
+- Notices that only inform are no longer blue, the color of what is under way.
+
+### Known limits
+
+- The fit judges by words, so it is a first idea and can be wrong. Open the posting before you decide.
+- A look opens at most 400 pages of new jobs, the newest first. The other jobs are shown with what their list says.
+- At most 3,000 open jobs are kept. If there are more, choose a region or fewer days.
+- Some sites let only a browser in. They are under **Searches to Open Yourself**.
+- Many job sites with split-pane layouts (such as LinkedIn and Workable) still return errors when copying the whole page with `Ctrl+A` and `Ctrl+C`, and unfocused cards carry only summary details.
 
 ## v3.2.0
 

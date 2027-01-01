@@ -20,6 +20,7 @@ describe('running work', () => {
     ['PUT', '/api/github/profile-readme', 'save', 'Publishing your GitHub profile'],
     ['PATCH', '/api/github/repos/ada/engine', 'save', 'Updating a GitHub repository'],
     ['POST', '/api/media/signature', 'save', 'Updating your photo and signature'],
+    ['DELETE', '/api/media/assets/ProfilePhoto.jpg', 'save', 'Deleting a media file'],
     ['DELETE', '/api/profile/documents/resumes/r1', 'save', 'Deleting a document'],
     ['POST', '/api/profile/sections/projects?hide_on_website=p1', 'save', 'Saving to your Career Database'],
     ['POST', '/api/intake/commit', 'save', 'Saving to your Career Database'],

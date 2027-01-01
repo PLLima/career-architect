@@ -98,37 +98,54 @@ class TestMediaManagerEndpoints(unittest.TestCase):
         tmp_dir: str,
         *,
         configured: bool = True,
+        cloud_entries: list[dict[str, object]] | None = None,
+        folder_status: int = 200,
     ) -> tuple[TestClient, MagicMock, list[str]]:
         uploaded_public_ids: list[str] = []
+        stored_cloud: list[dict[str, object]] = (
+            list(cloud_entries)
+            if cloud_entries is not None
+            else [
+                {
+                    "public_id": "profile-photo-default",
+                    "display_name": "profile-photo-default",
+                    "resource_type": "image",
+                    "bytes": 9_816_517,
+                    "width": 3000,
+                    "height": 4000,
+                    "created_at": "2026-12-01T10:00:00Z",
+                    "secure_url": (
+                        "https://res.cloudinary.com/demo/image/upload/v10/"
+                        "profile-photo-default.jpg"
+                    ),
+                },
+                {
+                    "public_id": "signature",
+                    "display_name": "signature",
+                    "resource_type": "image",
+                    "bytes": "not-an-int",
+                    "secure_url": (
+                        "https://res.cloudinary.com/demo/image/upload/v10/"
+                        "signature.pdf"
+                    ),
+                },
+            ]
+        )
 
         def _handler(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
             if "/resources/by_asset_folder" in url:
-                return cloudinary_folder_response(
-                    [
-                        {
-                            "public_id": "profile-photo-default",
-                            "display_name": "profile-photo-default",
-                            "bytes": 9_816_517,
-                            "width": 3000,
-                            "height": 4000,
-                            "created_at": "2026-12-01T10:00:00Z",
-                            "secure_url": (
-                                "https://res.cloudinary.com/demo/image/upload/v10/"
-                                "profile-photo-default.jpg"
-                            ),
-                        },
-                        {
-                            "public_id": "signature",
-                            "display_name": "signature",
-                            "bytes": "not-an-int",
-                            "secure_url": (
-                                "https://res.cloudinary.com/demo/image/upload/v10/"
-                                "signature.pdf"
-                            ),
-                        },
-                    ]
-                )
+                if folder_status != 200:
+                    return httpx.Response(folder_status, json={"error": "down"})
+                return cloudinary_folder_response(stored_cloud)
+            if url.endswith(("/image/destroy", "/raw/destroy")):
+                asked = httpx.QueryParams(request.content.decode("utf-8", errors="replace"))
+                target_id = asked.get("public_id", "")
+                for idx, item in enumerate(stored_cloud):
+                    if item.get("public_id") == target_id:
+                        stored_cloud.pop(idx)
+                        return httpx.Response(200, json={"result": "ok"})
+                return httpx.Response(200, json={"result": "not found"})
             if "/image/upload" in url:
                 body = request.content.decode("latin-1", errors="ignore")
                 for candidate in (
@@ -197,15 +214,11 @@ class TestMediaManagerEndpoints(unittest.TestCase):
                 by_name["ProfilePhoto.jpg"]["cloudinary_url"],
                 "https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg",
             )
-            # Malformed `bytes` and assets missing from the folder listing fall back
-            # to `None` with a deterministic versionless delivery URL.
+            # Malformed `bytes` falls back to `None`; assets confirmed absent from
+            # Cloudinary's folder report no cloud URL so deleted files stay gone.
             self.assertIsNone(by_name["Signature.pdf"]["cloudinary_bytes"])
             self.assertIsNone(by_name["ProfilePhoto_light.jpg"]["cloudinary_bytes"])
-            self.assertTrue(
-                by_name["ProfilePhoto_light.jpg"]["cloudinary_url"].endswith(
-                    "/image/upload/profile-photo-default-light.jpg"
-                )
-            )
+            self.assertEqual(by_name["ProfilePhoto_light.jpg"]["cloudinary_url"], "")
 
             # 1. Upload profile photo -> uploads BOTH variants & updates MongoDB metadata
             photo_b64 = base64.b64encode(_make_sample_jpeg_with_exif(1200, 1200)).decode()
@@ -385,6 +398,132 @@ class TestMediaManagerEndpoints(unittest.TestCase):
                 json={"filenames": ["ProfilePhoto.jpg"], "destination_dir": tmp_dir},
             )
             self.assertEqual(missing_save.status_code, 404)
+
+    def test_offline_folder_lookup_keeps_deterministic_delivery_urls(self) -> None:
+        """When Cloudinary's Admin API cannot be reached, fallback URLs stay available."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, _, _ = self._build_client(tmp_dir, configured=True, folder_status=500)
+            assets = {
+                a["local_filename"]: a for a in client.get("/api/media/assets").json()["assets"]
+            }
+            self.assertTrue(
+                assets["ProfilePhoto_light.jpg"]["cloudinary_url"].endswith(
+                    "/image/upload/profile-photo-default-light.jpg"
+                )
+            )
+            self.assertIsNone(assets["ProfilePhoto_light.jpg"]["cloudinary_bytes"])
+
+    def test_delete_media_asset_removes_cloud_profile_link_and_local_copy(self) -> None:
+        """Deleting a managed file removes cloud + local copies and clears ProfilePhoto link."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, fake_db, _ = self._build_client(tmp_dir, configured=True)
+            local_photo = Path(tmp_dir, "ProfilePhoto.jpg")
+            local_photo.write_bytes(b"\xff\xd8\xff\xe0local-photo")
+
+            resp = client.delete("/api/media/assets/ProfilePhoto.jpg")
+            self.assertEqual(resp.status_code, 200, resp.text)
+            body = resp.json()
+            self.assertEqual(body["filename"], "ProfilePhoto.jpg")
+            self.assertTrue(body["deleted_local"])
+            self.assertTrue(body["deleted_cloud"])
+            self.assertFalse(local_photo.exists())
+            fake_db.db["professionals"].update_one.assert_called_once_with(
+                {"_id": "prof-1"},
+                {"$set": {"metadata.profilePicturePath": ""}},
+            )
+            by_name = {a["local_filename"]: a for a in body["assets"]}
+            self.assertFalse(by_name["ProfilePhoto.jpg"]["cached_locally"])
+            self.assertEqual(by_name["ProfilePhoto.jpg"]["cloudinary_url"], "")
+            self.assertIsNone(by_name["ProfilePhoto.jpg"]["cloudinary_bytes"])
+
+            # Deleting a cloud-only signature removes it online without touching profilePicturePath
+            fake_db.db["professionals"].update_one.reset_mock()
+            sig_del = client.delete("/api/media/assets/Signature.pdf")
+            self.assertEqual(sig_del.status_code, 200, sig_del.text)
+            self.assertEqual(
+                (sig_del.json()["deleted_local"], sig_del.json()["deleted_cloud"]),
+                (False, True),
+            )
+            fake_db.db["professionals"].update_one.assert_not_called()
+
+            # Deleting again when already gone returns 404
+            already_gone = client.delete("/api/media/assets/Signature.pdf")
+            self.assertEqual(already_gone.status_code, 404)
+            self.assertEqual(
+                already_gone.json()["detail"],
+                "Signature.pdf is not on this computer or in the cloud.",
+            )
+
+            # Unknown and path-traversal names are rejected with 404
+            self.assertEqual(client.delete("/api/media/assets/../../.env").status_code, 404)
+            self.assertEqual(client.delete("/api/media/assets/other.png").status_code, 404)
+
+    def test_delete_media_asset_resolves_custom_cloudinary_public_id_and_local_only(self) -> None:
+        """Handles Dynamic Folder assets with custom public_ids and local-only mode."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            custom_entries: list[dict[str, object]] = [
+                {
+                    "public_id": "profile-photo-default_xyz123",
+                    "display_name": "profile-photo-default",
+                    "resource_type": "video",
+                    "bytes": 4200,
+                    "secure_url": (
+                        "https://res.cloudinary.com/demo/image/upload/v1/"
+                        "profile-photo-default_xyz123.jpg"
+                    ),
+                }
+            ]
+            client, _, _ = self._build_client(
+                tmp_dir, configured=True, cloud_entries=custom_entries
+            )
+            resp = client.delete("/api/media/assets/ProfilePhoto.jpg")
+            self.assertEqual(resp.status_code, 200, resp.text)
+            self.assertTrue(resp.json()["deleted_cloud"])
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            local_client, _, _ = self._build_client(tmp_dir, configured=False)
+            local_sig = Path(tmp_dir, "Signature.pdf")
+            local_sig.write_bytes(b"%PDF-1.4\n%%EOF\n")
+            resp = local_client.delete("/api/media/assets/Signature.pdf")
+            self.assertEqual(resp.status_code, 200, resp.text)
+            self.assertEqual(
+                (resp.json()["deleted_local"], resp.json()["deleted_cloud"]),
+                (True, False),
+            )
+            self.assertFalse(local_sig.exists())
+
+    def test_delete_media_asset_keeps_local_copy_when_cloud_fails_and_retries_cleanly(self) -> None:
+        """Cloud errors keep the local copy; retrying after a cut finishes deletion."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, fake_db, _ = self._build_client(tmp_dir, configured=True)
+            local_photo = Path(tmp_dir, "ProfilePhoto.jpg")
+            local_photo.write_bytes(b"\xff\xd8\xff\xe0keep-me")
+
+            with patch.object(
+                CloudinaryClient, "delete_profile_asset", side_effect=httpx.ConnectError("offline")
+            ):
+                failed = client.delete("/api/media/assets/ProfilePhoto.jpg")
+            self.assertEqual(failed.status_code, 502)
+            self.assertIn("so the copy on this computer was kept", failed.json()["detail"])
+            self.assertTrue(local_photo.exists())
+            fake_db.db["professionals"].update_one.assert_not_called()
+
+            # Simulate interruption after cloud delete (cloud gone, local copy still present)
+            with (
+                patch("src.api.media_routes._remove_local_media_file", side_effect=OSError("cut")),
+                self.assertRaises(OSError),
+            ):
+                client.delete("/api/media/assets/ProfilePhoto.jpg")
+            self.assertTrue(local_photo.exists())
+
+            # Retrying finishes removing the remaining local copy after cloud deletion
+            retried = client.delete("/api/media/assets/ProfilePhoto.jpg")
+            self.assertEqual(retried.status_code, 200, retried.text)
+            self.assertEqual(
+                (retried.json()["deleted_local"], retried.json()["deleted_cloud"]),
+                (True, False),
+            )
+            self.assertFalse(local_photo.exists())
 
 
 if __name__ == "__main__":

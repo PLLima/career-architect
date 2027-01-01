@@ -132,6 +132,7 @@ Prompts, the Free Tier, and research.
 
 Addresses, files and the archive.
 
+- **Visual Media Could Not Be Deleted.** Uploaded profile photos and signatures could only be replaced, not removed from the app or Cloudinary. Each media card now has a confirmed **Delete** action that removes the cloud file first, clears the stored profile photo link when needed, and removes this computer's copy.<br><sub>January 1, 2027 · `test_media_manager.py`, `test_safe_to_stop.py`, `MediaManagerView.test.tsx`, `accessibility.test.tsx`, layout view `deleteMedia`, MED-5</sub>
 - **An Enlarged Document Could Not Be Read.** A page was drawn once in a fixed size and then shrunk to the height of the window, so its letters were small and blurred. It opens as wide as the window allows, can be zoomed, and is drawn exactly as large as it is shown.<br><sub>December 29, 2026 · `40ff184` · `DocumentLightbox.test.tsx`, `test_profile_crud.py`, PUB-6, PUB-12</sub>
 - **"Nothing to Download" While Offline.** **Sync from Cloud** said that the cloud was empty when it could not be reached.<br><sub>December 27, 2026 · `67193c1` · `test_media_manager.py`, MED-4</sub>
 - **A Website Update That Never Started.** When GitHub refused the update of the website, only the log said so.<br><sub>December 25, 2026 · `6acdb16` · `test_github_deploy.py`, `test_api.py`, `WorkspaceBanners.test.tsx`, `CareerDatabaseView.test.tsx`, PUB-4, PUB-9</sub>

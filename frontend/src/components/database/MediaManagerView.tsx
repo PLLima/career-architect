@@ -1,8 +1,9 @@
-import { CloudDownload, FileSignature, Upload } from 'lucide-react';
+import { CloudDownload, FileSignature, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { useLocalSave } from '../../hooks/useLocalSave';
 import { countOf } from '../../utils/countOf';
 import { formatByteSize } from '../../utils/byteSize';
@@ -11,16 +12,25 @@ import { saveMediaFiles } from '../../utils/localExport';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { deleteHoverClass, iconButtonClass } from '../ui/dialogButtons';
 import { SortControls } from '../ui/SortControls';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { Lightbox } from '../ui/Lightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
+import { DeleteMediaDialog } from './DeleteMediaDialog';
 import { MediaAssetCard } from './MediaAssetCard';
-import { MEDIA_BROWSE_CONFIG, describeAsset, isPdfAsset, mediaSearchText } from './mediaBrowse';
+import {
+  MEDIA_BROWSE_CONFIG,
+  describeAsset,
+  isInCloud,
+  isPdfAsset,
+  mediaSearchText,
+} from './mediaBrowse';
 
 interface MediaManagerViewProps {
   api: StudioApiClient;
   onProfilePhotoUpdated?: () => void;
+  onProfilePhotoRemoved?: () => void;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -39,6 +49,7 @@ function readFileAsBase64(file: File): Promise<string> {
 export function MediaManagerView({
   api,
   onProfilePhotoUpdated,
+  onProfilePhotoRemoved,
 }: MediaManagerViewProps) {
   const [assets, setAssets] = useState<ManagedMediaAsset[]>([]);
   const [cloudinaryConfigured, setCloudinaryConfigured] = useState(false);
@@ -50,6 +61,12 @@ export function MediaManagerView({
   const [notice, setNotice] = useState<string | null>(null);
   const [cacheVersion, setCacheVersion] = useState(1);
   const [enlarged, setEnlarged] = useState<ManagedMediaAsset | null>(null);
+  const [toDelete, setToDelete] = useState<ManagedMediaAsset | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // The Delete button disappears once its file has neither a local nor a cloud copy.
+  useFocusWhenGone(toDelete !== null, headingRef);
   const browse = useBrowse({
     items: assets,
     config: MEDIA_BROWSE_CONFIG,
@@ -61,6 +78,8 @@ export function MediaManagerView({
   /** A copy exists on this computer, or the backend can fetch it from the cloud first. */
   const canDownload = (asset: ManagedMediaAsset) =>
     asset.cached_locally || (cloudinaryConfigured && Boolean(asset.cloudinary_url));
+  const canDelete = (asset: ManagedMediaAsset) =>
+    asset.cached_locally || (cloudinaryConfigured && (isInCloud(asset) || Boolean(asset.cloudinary_url)));
   const downloadable = browse.visible.filter(canDownload);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
@@ -156,6 +175,35 @@ export function MediaManagerView({
     }
   };
 
+  const handleDelete = async (asset: ManagedMediaAsset) => {
+    setDeleting(true);
+    setDeleteError(null);
+    setError(null);
+    setNotice(null);
+    try {
+      const resp = await api.deleteMediaAsset(asset.local_filename);
+      setAssets(resp.assets);
+      setCacheVersion((v) => v + 1);
+      setToDelete(null);
+      setEnlarged((open) => (open?.local_filename === asset.local_filename ? null : open));
+      const meta = describeAsset(asset);
+      const where =
+        resp.deleted_local && resp.deleted_cloud
+          ? 'from this computer and the cloud'
+          : resp.deleted_cloud
+            ? 'from the cloud'
+            : 'from this computer';
+      setNotice(`Deleted ${meta.label} ${where}.`);
+      if (meta.kind === 'Photo') {
+        onProfilePhotoRemoved?.();
+      }
+    } catch (err) {
+      setDeleteError(errorMessage(err, 'The media file could not be deleted.'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   /** The local copy, or the cloud image before the first sync (PDFs need the local copy). */
   const previewUrl = (asset: ManagedMediaAsset): string => {
     if (asset.cached_locally) {
@@ -165,12 +213,17 @@ export function MediaManagerView({
   };
 
   return (
-    <div className="@container space-y-4" data-testid="media-manager-view">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
-        <div>
-          <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-            Visual Media Manager
-          </h2>
+    <>
+      <div className="@container space-y-4" data-testid="media-manager-view">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
+          <div>
+            <h2
+              ref={headingRef}
+              tabIndex={-1}
+              className="cursor-text select-text text-base font-semibold text-text-primary"
+            >
+              Visual Media Manager
+            </h2>
           <p className="cursor-text select-text text-xs text-text-muted">
             Your profile photo and handwritten signature for resumes and cover
             letters. Uploaded photos are cleaned of camera and location data.
@@ -284,13 +337,30 @@ export function MediaManagerView({
                       <DownloadButton
                         subject={describeAsset(asset).label}
                         busy={saving.busyKey === asset.local_filename}
-                        disabled={saving.busyKey !== null}
+                        disabled={saving.busyKey !== null || deleting}
                         onClick={() =>
                           void saving.save(asset.local_filename, () =>
                             saveMediaFiles(api, [asset]),
                           )
                         }
                       />
+                    ) : undefined
+                  }
+                  deleteControl={
+                    canDelete(asset) ? (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${describeAsset(asset).label}`}
+                        title={`Delete ${describeAsset(asset).label}`}
+                        disabled={busyAction !== null || saving.busyKey !== null || deleting}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setToDelete(asset);
+                        }}
+                        className={`${iconButtonClass} ${deleteHoverClass}`}
+                      >
+                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
                     ) : undefined
                   }
                 />
@@ -306,6 +376,18 @@ export function MediaManagerView({
           )}
         </>
       )}
+      </div>
+
+      {toDelete && (
+        <DeleteMediaDialog
+          asset={toDelete}
+          cloudinaryConfigured={cloudinaryConfigured}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void handleDelete(toDelete)}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
 
       {enlarged && (
         <Lightbox
@@ -314,6 +396,6 @@ export function MediaManagerView({
           onClose={() => setEnlarged(null)}
         />
       )}
-    </div>
+    </>
   );
 }

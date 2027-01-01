@@ -47,6 +47,7 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/profile\/deploy-portfolio$/, { kind: 'save', label: 'Updating your website' }],
   [/ \/api\/github\/profile-readme$/, { kind: 'save', label: 'Publishing your GitHub profile' }],
   [/ \/api\/github\//, { kind: 'save', label: 'Updating a GitHub repository' }],
+  [/^DELETE \/api\/media\//, { kind: 'save', label: 'Deleting a media file' }],
   [/ \/api\/media\//, { kind: 'save', label: 'Updating your photo and signature' }],
   [/^DELETE \/api\/profile\/documents\//, { kind: 'save', label: 'Deleting a document' }],
   [/^DELETE \/api\/applications\/[^/]+$/, { kind: 'save', label: 'Deleting an application' }],

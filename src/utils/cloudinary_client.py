@@ -653,12 +653,13 @@ class CloudinaryClient:
         with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
             return client.get(url, params=params, auth=auth)
 
-    def _resolve_profile_assets_metadata(
+    def _fetch_profile_assets_metadata(
         self, creds: CloudinaryCredentials
-    ) -> dict[str, dict[str, Any]]:
+    ) -> tuple[dict[str, dict[str, Any]], bool]:
         """
         Query Cloudinary's Dynamic Folder API (`portfolio/images/profile`) to obtain
-        authoritative delivery URLs and byte sizes indexed by `display_name` / `public_id`.
+        authoritative delivery URLs, public IDs, and byte sizes indexed by
+        `display_name` / `public_id`. Also reports whether Cloudinary answered cleanly.
         """
         folder = f"{self.root_folder.strip('/')}/images/profile"
         endpoint = (
@@ -673,11 +674,11 @@ class CloudinaryClient:
                 auth=(creds.api_key, creds.api_secret),
             )
             if response.status_code != 200:
-                return resolved
+                return resolved, False
             payload = response.json()
             resources = payload.get("resources") if isinstance(payload, dict) else None
             if not isinstance(resources, list):
-                return resolved
+                return resolved, False
             for item in resources:
                 if not isinstance(item, dict):
                     continue
@@ -688,6 +689,8 @@ class CloudinaryClient:
                 byte_size = int(raw_bytes) if isinstance(raw_bytes, int) else None
                 entry = {
                     "url": secure_url,
+                    "public_id": str(item.get("public_id") or "").strip(),
+                    "resource_type": str(item.get("resource_type") or "").strip().lower(),
                     "bytes": byte_size,
                     "width": item.get("width"),
                     "height": item.get("height"),
@@ -698,9 +701,19 @@ class CloudinaryClient:
                     if key_val:
                         resolved[key_val] = entry
                         resolved[os.path.basename(key_val)] = entry
+            return resolved, True
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             logger.debug("Cloudinary profile folder lookup failed: %s", exc)
-        return resolved
+        return resolved, False
+
+    def _resolve_profile_assets_metadata(
+        self, creds: CloudinaryCredentials
+    ) -> dict[str, dict[str, Any]]:
+        """
+        Query Cloudinary's Dynamic Folder API (`portfolio/images/profile`) to obtain
+        authoritative delivery URLs and byte sizes indexed by `display_name` / `public_id`.
+        """
+        return self._fetch_profile_assets_metadata(creds)[0]
 
     def _resolve_profile_asset_urls(
         self, creds: CloudinaryCredentials
@@ -823,10 +836,35 @@ class CloudinaryClient:
             ),
         )
 
+    def delete_profile_asset(self, *, spec: CloudinaryLatexAssetSpec) -> bool:
+        """
+        Delete a managed profile visual asset from Cloudinary (`portfolio/images/profile`)
+        with CDN cache invalidation. Returns True if Cloudinary deleted a file, or False
+        when no matching cloud copy existed.
+        """
+        creds = self._require_credentials()
+        folder_meta, _ = self._fetch_profile_assets_metadata(creds)
+        entry = folder_meta.get(spec.cloudinary_name.lower())
+        candidates: list[tuple[str, str]] = []
+        if entry and entry.get("public_id"):
+            res_type = str(entry.get("resource_type") or spec.resource_type)
+            if res_type not in {"image", "raw"}:
+                res_type = spec.resource_type
+            candidates.append((res_type, str(entry["public_id"])))
+        default_pair = (spec.resource_type, spec.cloudinary_name)
+        if default_pair not in candidates:
+            candidates.append(default_pair)
+        for res_type, public_id in candidates:
+            if self._destroy_asset(resource_type=res_type, public_id=public_id):
+                return True
+        return False
+
     def list_managed_profile_assets(self, target_dir: str) -> list[dict[str, Any]]:
         """Inspect local cache and Cloudinary metadata for all managed profile assets."""
         creds = self.credentials
-        folder_meta = self._resolve_profile_assets_metadata(creds) if creds else {}
+        folder_meta, folder_ok = (
+            self._fetch_profile_assets_metadata(creds) if creds else ({}, False)
+        )
         assets: list[dict[str, Any]] = []
         for spec in MANAGED_LATEX_ASSETS.values():
             local_path = os.path.join(target_dir, spec.local_filename)
@@ -837,15 +875,13 @@ class CloudinaryClient:
             details: dict[str, Any] = {}
             if creds is not None:
                 entry = folder_meta.get(spec.cloudinary_name.lower())
-                raw_url = (
-                    str(entry["url"])
-                    if entry and entry.get("url")
-                    else (
+                if entry and entry.get("url"):
+                    cloud_url = strip_cloudinary_version(str(entry["url"]))
+                elif not folder_ok:
+                    cloud_url = (
                         f"https://res.cloudinary.com/{creds.cloud_name}/"
                         f"{spec.resource_type}/upload/{spec.cloudinary_name}.{spec.asset_format}"
                     )
-                )
-                cloud_url = strip_cloudinary_version(raw_url)
                 if entry and isinstance(entry.get("bytes"), int):
                     cloud_bytes = int(entry["bytes"])
                 details = entry or {}

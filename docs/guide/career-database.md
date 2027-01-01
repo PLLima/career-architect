@@ -92,7 +92,7 @@ The Generalist Online Resume and the Master CV exist once per language. All othe
 
 ## Visual Media
 
-Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. The view shows the size of the stored one, and says when a file is missing online or on this computer.
+Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. Deleting a file asks first, removes the cloud copy before this computer's copy, and leaves later documents without that file until you upload a new one. The view shows the size of the stored one, and says when a file is missing online or on this computer.
 
 ## Download documents and media
 

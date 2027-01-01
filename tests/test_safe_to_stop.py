@@ -54,6 +54,7 @@ SAVES = {
     ("POST", "/api/media/profile-photo"),
     ("POST", "/api/media/signature"),
     ("POST", "/api/media/sync"),
+    ("DELETE", "/api/media/assets/{filename}"),
     ("POST", "/api/intake/commit"),
     ("PATCH", "/api/github/repos/{owner}/{repo}"),
     ("PUT", "/api/github/profile-readme"),

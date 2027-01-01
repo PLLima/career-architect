@@ -867,6 +867,7 @@ describe('StudioApiClient', () => {
       content_base64: 'data:application/pdf;base64,AAAA',
     });
     await client.syncMediaAssets();
+    await client.deleteMediaAsset('Signature.pdf');
     await client.saveMediaToFolder({ filenames: ['Signature.pdf'], destination_dir: '/home/ada' });
     await client.saveArchivedDocumentsToFolder({
       items: [{ collection: 'resumes', doc_id: 'res-1' }],
@@ -894,16 +895,17 @@ describe('StudioApiClient', () => {
       ['http://127.0.0.1:8000/api/media/profile-photo', 'POST'],
       ['http://127.0.0.1:8000/api/media/signature', 'POST'],
       ['http://127.0.0.1:8000/api/media/sync', 'POST'],
+      ['http://127.0.0.1:8000/api/media/assets/Signature.pdf', 'DELETE'],
       ['http://127.0.0.1:8000/api/media/save-local', 'POST'],
       ['http://127.0.0.1:8000/api/profile/documents/save-local', 'POST'],
       ['http://127.0.0.1:8000/api/intake/draft', 'POST'],
       ['http://127.0.0.1:8000/api/intake/commit', 'POST'],
     ]);
-    expect(JSON.parse(String(mockFetch.mock.calls[5][1]?.body))).toEqual({
+    expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toEqual({
       items: [{ collection: 'resumes', doc_id: 'res-1' }],
       destination_dir: '/home/ada',
     });
-    expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toMatchObject(
+    expect(JSON.parse(String(mockFetch.mock.calls[7][1]?.body))).toMatchObject(
       { notes: 'Won a hackathon', provider: 'gemini' },
     );
 

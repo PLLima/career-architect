@@ -48,6 +48,7 @@ import type {
   IntakeDraftRequest,
   IntakeDraftResponse,
   MediaAssetsResponse,
+  MediaDeleteResponse,
   MediaSyncResponse,
   MediaUploadRequest,
   Overview,
@@ -800,6 +801,17 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<MediaSyncResponse>(response);
+  }
+
+  public async deleteMediaAsset(
+    filename: string,
+    signal?: AbortSignal,
+  ): Promise<MediaDeleteResponse> {
+    const response = await this.performFetch(
+      `/api/media/assets/${encodeURIComponent(filename)}`,
+      { method: 'DELETE', signal },
+    );
+    return parseJsonResponse<MediaDeleteResponse>(response);
   }
 
   public async fetchGitHubStatus(signal?: AbortSignal): Promise<GitHubStatusResponse> {

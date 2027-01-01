@@ -110,6 +110,16 @@ export const PHOTO_CHANGE: SavedChange = {
   github: false,
 };
 
+/** A deleted profile photo, which Continental resumes and the Master CV embed. */
+export const PHOTO_REMOVED: SavedChange = {
+  subject: 'photo',
+  action: 'removed',
+  createdSkillsCount: 0,
+  rebuild: { affectGeneralist: true, affectMasterCv: true },
+  linkedin: false,
+  github: false,
+};
+
 /** The Career Database view that shows a change. */
 export function changeLocation(change: SavedChange): DatabaseNavKey {
   switch (change.subject) {
@@ -184,6 +194,9 @@ export function describeChange(
   single: boolean,
   count = 1,
 ): { verb: string; section: string | null } {
+  if (change.subject === 'photo' && change.action === 'removed') {
+    return { verb: 'Removed your profile photo', section: null };
+  }
   const own = OWN_FIELDS[change.subject];
   if (own) {
     return { verb: own, section: null };

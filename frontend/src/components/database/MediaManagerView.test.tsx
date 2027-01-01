@@ -244,6 +244,165 @@ describe('MediaManagerView', () => {
     }
   });
 
+  it('asks before deleting a media file, removes it on confirmation, and keeps it on cancel or error', async () => {
+    const user = userEvent.setup();
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    const withoutHighRes = SAMPLE_ASSETS.map((a) =>
+      a.local_filename === 'ProfilePhoto.jpg'
+        ? {
+            ...a,
+            cached_locally: false,
+            local_bytes: null,
+            cloudinary_bytes: null,
+            cloudinary_url: '',
+            width: null,
+            height: null,
+            uploaded_at: '',
+          }
+        : a,
+    );
+    const withoutSig = withoutHighRes.map((a) =>
+      a.local_filename === 'Signature.pdf'
+        ? { ...a, cloudinary_bytes: null, cloudinary_url: '' }
+        : a,
+    );
+    const withoutLight = withoutSig.map((a) =>
+      a.local_filename === 'ProfilePhoto_light.jpg'
+        ? { ...a, cached_locally: false, local_bytes: null, cloudinary_url: '' }
+        : a,
+    );
+
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: true,
+      assets: [
+        ...SAMPLE_ASSETS,
+        {
+          local_filename: 'Extra.png',
+          cloudinary_name: 'extra',
+          asset_format: 'png',
+          cached_locally: true,
+          local_bytes: 120,
+          cloudinary_bytes: null,
+          cloudinary_url: '',
+        },
+      ],
+    });
+    const deleteSpy = vi
+      .spyOn(api, 'deleteMediaAsset')
+      .mockRejectedValueOnce(new Error('Could not delete this file from the cloud.'))
+      .mockResolvedValueOnce({
+        filename: 'ProfilePhoto.jpg',
+        deleted_local: true,
+        deleted_cloud: true,
+        assets: withoutHighRes,
+      })
+      .mockResolvedValueOnce({
+        filename: 'Signature.pdf',
+        deleted_local: false,
+        deleted_cloud: true,
+        assets: withoutSig,
+      })
+      .mockResolvedValueOnce({
+        filename: 'ProfilePhoto_light.jpg',
+        deleted_local: true,
+        deleted_cloud: false,
+        assets: withoutLight,
+      });
+
+    const onPhotoRemoved = vi.fn();
+    render(<MediaManagerView api={api} onProfilePhotoRemoved={onPhotoRemoved} />);
+
+    // 1. Cancel keeps the file and gives focus back to the Delete button.
+    const deleteHighRes = await screen.findByRole('button', {
+      name: 'Delete Profile Photo (High-Res)',
+    });
+    deleteHighRes.focus();
+    await user.click(deleteHighRes);
+    const firstDialog = screen.getByRole('alertdialog', {
+      name: 'Delete Profile Photo (High-Res)?',
+    });
+    expect(firstDialog).toHaveTextContent(
+      /from this computer and from the cloud for good\. Later Master CVs/,
+    );
+    await user.click(within(firstDialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(deleteHighRes).toHaveFocus();
+    expect(deleteSpy).not.toHaveBeenCalled();
+
+    // 2. Failure keeps the dialog open with the error message and leaves the file intact.
+    await user.click(deleteHighRes);
+    await user.click(screen.getByRole('button', { name: 'Delete Photo' }));
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent(
+      'Could not delete this file from the cloud.',
+    );
+    expect(onPhotoRemoved).not.toHaveBeenCalled();
+
+    // 3. Retrying deletes both copies, moves focus to the heading, and notifies the parent.
+    await user.click(screen.getByRole('button', { name: 'Delete Photo' }));
+    await screen.findByText('Deleted Profile Photo (High-Res) from this computer and the cloud.');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Profile Photo (High-Res)' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Visual Media Manager' })).toHaveFocus();
+    expect(onPhotoRemoved).toHaveBeenCalledTimes(1);
+
+    // 4. Deleting a cloud-only signature reports cloud deletion and does not trigger photo callback.
+    await user.click(screen.getByRole('button', { name: 'Delete Handwritten Signature' }));
+    const sigDialog = screen.getByRole('alertdialog', { name: 'Delete Handwritten Signature?' });
+    expect(sigDialog).toHaveTextContent(/deleted from the cloud for good\. Later cover letters/);
+    await user.click(within(sigDialog).getByRole('button', { name: 'Delete Signature' }));
+    await screen.findByText('Deleted Handwritten Signature from the cloud.');
+    expect(onPhotoRemoved).toHaveBeenCalledTimes(1);
+
+    // 5. Deleting a light photo triggers photo callback and names the high-res photo in the dialog.
+    await user.click(screen.getByRole('button', { name: 'Delete Profile Photo (Light / ATS)' }));
+    const lightDialog = screen.getByRole('alertdialog', {
+      name: 'Delete Profile Photo (Light / ATS)?',
+    });
+    expect(lightDialog).toHaveTextContent(/The high-res profile photo stays unless you delete it too/);
+    await user.click(within(lightDialog).getByRole('button', { name: 'Delete Photo' }));
+    await screen.findByText('Deleted Profile Photo (Light / ATS) from this computer.');
+    expect(onPhotoRemoved).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows local-only copy and fallback label for an unknown local-only media file', async () => {
+    const user = userEvent.setup();
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: false,
+      assets: [
+        {
+          local_filename: 'Extra.png',
+          cloudinary_name: 'extra',
+          asset_format: 'png',
+          cached_locally: true,
+          local_bytes: 120,
+          cloudinary_bytes: null,
+          cloudinary_url: '',
+        },
+        {
+          local_filename: 'Signature.pdf',
+          cloudinary_name: 'signature',
+          asset_format: 'pdf',
+          cached_locally: false,
+          local_bytes: null,
+          cloudinary_bytes: null,
+          cloudinary_url: '',
+        },
+      ],
+    });
+    render(<MediaManagerView api={api} />);
+    await screen.findByRole('heading', { name: 'extra' });
+    expect(
+      screen.queryByRole('button', { name: 'Delete Handwritten Signature' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete extra' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete extra?' });
+    expect(dialog).toHaveTextContent(/from this computer for good\. Later documents leave it out/);
+    expect(within(dialog).getByRole('button', { name: 'Delete File' })).toBeInTheDocument();
+  });
+
   it('surfaces fetch and upload errors cleanly', async () => {
     const api = new StudioApiClient('http://127.0.0.1:8000');
     vi.spyOn(api, 'fetchMediaAssets').mockRejectedValueOnce(

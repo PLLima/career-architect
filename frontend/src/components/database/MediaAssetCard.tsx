@@ -29,6 +29,7 @@ export function MediaAssetCard({
   previewUrl,
   onEnlarge,
   downloadControl,
+  deleteControl,
 }: {
   asset: ManagedMediaAsset;
   /** Empty when there is nothing to show yet. */
@@ -36,6 +37,8 @@ export function MediaAssetCard({
   onEnlarge: () => void;
   /** The download button, when there is a copy to download. */
   downloadControl?: ReactNode;
+  /** The delete button, when a local or cloud copy can be removed. */
+  deleteControl?: ReactNode;
 }) {
   const meta = describeAsset(asset);
   const isPdf = isPdfAsset(asset);
@@ -104,7 +107,7 @@ export function MediaAssetCard({
           </div>
         </div>
 
-        {(asset.cloudinary_url || downloadControl) && (
+        {(asset.cloudinary_url || downloadControl || deleteControl) && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle/70 pt-2.5">
             {asset.cloudinary_url && (
               <OpenLinkButton
@@ -115,6 +118,7 @@ export function MediaAssetCard({
               />
             )}
             {downloadControl}
+            {deleteControl}
           </div>
         )}
       </div>

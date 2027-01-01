@@ -702,6 +702,35 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems(screen.getByRole('dialog'))).toEqual([]);
   });
 
+  it('has no known problem in Visual Media and its delete confirmation', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: true,
+      assets: [
+        {
+          local_filename: 'ProfilePhoto.jpg',
+          cloudinary_name: 'profile-photo-default',
+          asset_format: 'jpg',
+          cached_locally: true,
+          local_bytes: 120_000,
+          cloudinary_bytes: 240_000,
+          cloudinary_url: 'https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg',
+          width: 1000,
+          height: 1000,
+          uploaded_at: '2026-12-01T10:00:00Z',
+        },
+      ],
+    });
+    render(<App api={api} initialView="database" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Visual Media' }));
+    const deleteBtn = await screen.findByRole('button', {
+      name: 'Delete Profile Photo (High-Res)',
+    });
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(deleteBtn);
+    expect(await accessibilityProblems(screen.getByRole('alertdialog'))).toEqual([]);
+  });
+
   it('has no known problem in any Career Database section or entry form', async () => {
     await renderApp('database');
     await waitFor(() => expect(screen.getAllByText(/Ada Lovelace/).length).toBeGreaterThan(0));

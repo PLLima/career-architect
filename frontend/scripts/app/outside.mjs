@@ -185,6 +185,29 @@ export const outsideTests = {
     await app.sees('Downloaded 3 media files from the cloud.');
     await app.expect('The photo online is here', async () => uploaded.equals(await stored(app, 'ProfilePhoto.jpg')), true);
   },
+  'MED-5': async (app) => {
+    const { signature } = await pictures(app);
+    await app.conditions({ storage_set_up: true });
+    await upload(app, 'signature', signature);
+    await openMedia(app);
+    const remove = app.button('Delete Handwritten Signature');
+    await remove.click();
+    const dialog = app.page.getByRole('alertdialog', { name: 'Delete Handwritten Signature?' });
+    await app.sees(dialog);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await app.expect('Focus back on Delete', () => remove.evaluate((el) => el === document.activeElement), true);
+    await app.expect('Still online after cancel', async () => (await online(app)).length, 1);
+    await remove.click();
+    await app.page.getByRole('alertdialog').getByRole('button', { name: 'Delete Signature' }).click();
+    await app.sees('Deleted Handwritten Signature from this computer and the cloud.');
+    await app.expect('Gone online', () => online(app), []);
+    await app.expect('Delete button gone', () => remove.count(), 0);
+    const card = app.page.getByRole('article', { name: 'Handwritten Signature' });
+    await app.sees(card.getByText('Not in the cloud'));
+    await app.sees(card.getByText('Not on this computer'));
+    await app.sees(card.getByText('No preview yet'));
+  },
   'PUB-1': async (app) => {
     await app.openInWindow();
     await app.describeJob(JOB);

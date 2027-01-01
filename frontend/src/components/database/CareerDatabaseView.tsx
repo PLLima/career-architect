@@ -41,7 +41,13 @@ import { MediaManagerView } from './MediaManagerView';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { SavedChangesNotice } from './SavedChangesNotice';
-import { PHOTO_CHANGE, type SavedChange, coreChange, sectionChange } from './savedChanges';
+import {
+  PHOTO_CHANGE,
+  PHOTO_REMOVED,
+  type SavedChange,
+  coreChange,
+  sectionChange,
+} from './savedChanges';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { SECTION_BROWSE_CONFIG } from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
@@ -673,6 +679,10 @@ export function CareerDatabaseView({
                 onProfilePhotoUpdated={() => {
                   void loadProfile();
                   recordChange(PHOTO_CHANGE);
+                }}
+                onProfilePhotoRemoved={() => {
+                  void loadProfile();
+                  recordChange(PHOTO_REMOVED);
                 }}
               />
             ) : activeNav === 'github' ? (

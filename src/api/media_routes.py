@@ -10,6 +10,7 @@ import binascii
 import os
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -95,6 +96,15 @@ class MediaSyncResponse(BaseModel):
     assets: list[ManagedMediaAssetSchema]
 
 
+class MediaDeleteResponse(BaseModel):
+    """Result of deleting a managed profile photo or signature file."""
+
+    filename: str
+    deleted_local: bool
+    deleted_cloud: bool
+    assets: list[ManagedMediaAssetSchema]
+
+
 def _decode_base64_payload(content_base64: str) -> bytes:
     cleaned = (content_base64 or "").strip()
     if "," in cleaned and cleaned.lower().startswith("data:"):
@@ -133,23 +143,72 @@ def _store_assets(
     return uploads, addresses
 
 
-def _update_profile_picture_url(studio: Any, profile_url: str) -> None:
+def _update_profile_picture_url(
+    studio: Any, profile_url: str, *, allow_empty: bool = False
+) -> None:
     """Persist the updated Cloudinary default photo URL into MongoDB `metadata`."""
-    if not profile_url:
+    if not profile_url and not allow_empty:
         return
     try:
         db_client = studio.create_db_client()
         prof = db_client.get_professional_data()
         if not prof or "_id" not in prof:
             return
-        meta = dict(prof.get("metadata") or {})
-        meta["profilePicturePath"] = profile_url
         db_client.db["professionals"].update_one(
             {"_id": prof["_id"]},
             {"$set": {"metadata.profilePicturePath": profile_url}},
         )
     except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         return
+
+
+def _remove_local_media_file(local_path: str) -> bool:
+    """Remove a cached media file if present on this computer."""
+    try:
+        os.unlink(local_path)
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _delete_media_asset(studio: Any, filename: str) -> MediaDeleteResponse:
+    """
+    Delete a managed media file from Cloudinary first, then clear its profile link
+    and remove this computer's copy. An interruption or cloud error leaves the local
+    copy in place so trying again finishes cleanly without a gap.
+    """
+    spec = MANAGED_LATEX_ASSETS.get(filename)
+    if spec is None:
+        raise HTTPException(status_code=404, detail=f"There is no media file named {filename}.")
+    local_path = os.path.join(_assets_dir_for(studio), spec.local_filename)
+    has_local = os.path.isfile(local_path)
+    cloud = studio.get_cloudinary_client()
+    deleted_cloud = False
+    if cloud.is_configured():
+        try:
+            deleted_cloud = cloud.delete_profile_asset(spec=spec)
+        except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "Could not delete this file from the cloud, so the copy on this "
+                    "computer was kept. Check your internet connection and try again."
+                ),
+            ) from exc
+    if not has_local and not deleted_cloud:
+        raise HTTPException(
+            status_code=404,
+            detail=f"{filename} is not on this computer or in the cloud.",
+        )
+    if spec.local_filename == "ProfilePhoto.jpg":
+        _update_profile_picture_url(studio, "", allow_empty=True)
+    deleted_local = _remove_local_media_file(local_path)
+    return MediaDeleteResponse(
+        filename=spec.local_filename,
+        deleted_local=deleted_local,
+        deleted_cloud=deleted_cloud,
+        assets=_serialize_managed_assets(studio),
+    )
 
 
 def _assets_dir_for(studio: Any) -> str:
@@ -293,6 +352,10 @@ def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
             synced_files=sorted(synced.keys()),
             assets=_serialize_managed_assets(studio),
         )
+
+    @api.delete("/api/media/assets/{filename}", response_model=MediaDeleteResponse)
+    def delete_media_asset(filename: str) -> MediaDeleteResponse:
+        return _delete_media_asset(studio, filename)
 
 
 def register_media_manager_routes(api: FastAPI, studio: Any) -> None:

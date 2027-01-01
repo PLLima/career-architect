@@ -88,7 +88,7 @@ Fedora (`.rpm`) and the `.AppImage` are not tried.
 | € | That a real model reads and chooses well, writes well, and claims nothing that you did not enter | INT-4, INT-8 to INT-18, APP-1, APP-7, APP-11, APP-14, NET-2, NET-5, BAS-2, EDT-8 to EDT-10, GIT-5, LIN-4, LIN-6, TRK-15, TRK-16, TRK-29, TRK-30, TRK-36 |
 | € | That a real search finds the right company | APP-9 |
 | € | That the page of a real site is read with its whole text and little else, that a list is read to its end, and that a page that refuses says what to do instead | INT-17, APP-14, NET-2, NET-5 |
-| 🌐 | That your own online storage has the file, shows it under its link, and deletes it | MED-2, MED-3, PUB-3, PUB-8, TRK-2 |
+| 🌐 | That your own online storage has the file, shows it under its link, and deletes it | MED-2, MED-3, MED-5, PUB-3, PUB-8, TRK-2 |
 | 🌐 | That GitHub runs the update, and that the website then shows the new resume | PUB-4, PUB-9 |
 | 🌐 | That only what you confirmed has changed on GitHub | GIT-4, GIT-6 |
 | 💻 | That the app starts from the menu, and finds its settings file | INS-2, INS-4 |
@@ -124,7 +124,7 @@ Each one gave what the test says on December 28 or 29, 2026. A company can move 
 ### Protect your real data
 The app works on the database named in its settings file. Choose one way:
 
-- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`, `companies`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
+- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`, `companies`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, MED-5, PUB-4, PUB-9, GIT-4 and GIT-6.
 - **Your own database.** Start the name of everything you add with `TEST`, and delete it at the end. Do the 🌐 tests only when you are happy to replace what is online.
 
 ### Files to have ready
@@ -242,6 +242,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | MED-2 🤖 🌐 | Select **Upload Profile Photo** and choose the photo from your phone. | Two versions are made, and the notice says that the camera and place data were removed. Upload your usual photo again afterwards. |
 | ☐ | MED-3 🤖 🌐 | Select **Upload Signature** with a picture of a signature. | It is turned into the format the letters use. Upload your usual one again afterwards. |
 | ☐ | MED-4 🤖 | Select **Sync from Cloud**, once without a connection to the internet. | It says how many files it downloaded, or that the cloud could not be reached. |
+| ☐ | MED-5 🤖 🌐 | Select **Delete** on the signature or a photo, and cancel. Then delete it. Upload your usual file again afterwards. | It asks first, and names the file. After canceling, the keyboard is at **Delete** again. Deleting removes it here and online, and the card shows **Not in the cloud** and **Not on this computer**. |
 
 ### 6. Career Intake (INT)
 
@@ -557,7 +558,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | Where jobs are looked for, how they are judged, or what is kept of them | DIG |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
-| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |
+| Saving, Cloudinary or the website | MED, PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
 | What is remembered for the next document | APP-9 to APP-13 |
 | A new feature | Add its tests here, in the same change, and to the program when it can do them |

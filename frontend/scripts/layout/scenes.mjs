@@ -286,6 +286,11 @@ export function makeScenes(page, address) {
       await page.getByRole('option', { name: /^France/ }).waitFor();
     },
     media: () => openSection('Visual Media'),
+    deleteMedia: async () => {
+      await openSection('Visual Media');
+      await button('Delete Profile Photo (High-Res)', true).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     projects: () => openSection(/^Projects/),
     skills: () => openSection(/^Skills/),
     achievements: () => openSection(/^Achievements/),

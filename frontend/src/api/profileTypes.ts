@@ -304,6 +304,13 @@ export interface MediaSyncResponse {
   assets: ManagedMediaAsset[];
 }
 
+export interface MediaDeleteResponse {
+  filename: string;
+  deleted_local: boolean;
+  deleted_cloud: boolean;
+  assets: ManagedMediaAsset[];
+}
+
 export interface IntakeUploadedFile {
   filename: string;
   content_base64: string;

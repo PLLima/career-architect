@@ -6,6 +6,7 @@ import { accessibilityProblems } from '../../test/axe';
 import { SavedChangesNotice } from './SavedChangesNotice';
 import {
   PHOTO_CHANGE,
+  PHOTO_REMOVED,
   changeLocation,
   coreChange,
   groupChanges,
@@ -70,7 +71,9 @@ describe('saved changes', () => {
     expect(changeLocation(coreChange(PROFILE, sameCore()))).toBe('core');
     expect(changeLocation(taglineAboutChange(null))).toBe('core');
     expect(changeLocation(PHOTO_CHANGE)).toBe('media');
+    expect(changeLocation(PHOTO_REMOVED)).toBe('media');
     expect(savedText([PHOTO_CHANGE])).toBe('Updated your profile photo.');
+    expect(savedText([PHOTO_REMOVED])).toBe('Removed your profile photo.');
     expect(savedText([sectionChange('education', 'removed', {})])).toBe(
       'Deleted an entry from Education.',
     );

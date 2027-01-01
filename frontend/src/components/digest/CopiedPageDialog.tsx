@@ -125,8 +125,10 @@ export function CopiedPageDialog({
           onChange={setSite}
         />
         <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
-          The page is read on this computer, and only the jobs in it are kept. Those with which you
-          do nothing are deleted 60 days after you pasted them.
+          The page is read on this computer, and only the jobs in it are kept. On split-pane
+          portals, every loaded card is read, while only the currently open job has its full
+          description on the page. Jobs you do nothing with are deleted 60 days after you paste
+          them.
         </p>
         <div role="status">
           {result && (

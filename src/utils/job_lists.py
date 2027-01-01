@@ -179,19 +179,25 @@ def _is_content(link: Element) -> bool:
     return not any(element.is_skipped or element.tag == "header" for element in link.around())
 
 
+# Cards in a list are compact; a much larger element holding the same job is a detail pane.
+_COMPACT_CARD_CHARS = 900
+
+
 def _cards_of(links_to: _Links) -> dict[str, list[Element]]:
     """
-    The largest elements around the links to each job that hold no link to another one. The
-    first one says the most.
+    The largest elements around the links to each job that hold no link to another one.
+    In split-pane portals (a list beside one open job), a card inside the shared list container
+    outranks an isolated detail pane that links back to the selected job.
     """
     jobs_in: dict[Element, set[str]] = {}
     for page, links in links_to.items():
         for link in links:
             for element in (link, *link.around()):
                 jobs_in.setdefault(element, set()).add(page)
-    cards: dict[str, list[Element]] = {}
+    raw: dict[str, dict[Element, int]] = {}
+    parents: Counter[Element] = Counter()
     for page, links in links_to.items():
-        around = {}
+        around: dict[Element, int] = {}
         for link in links:
             card = link
             for element in link.around():
@@ -199,8 +205,21 @@ def _cards_of(links_to: _Links) -> dict[str, list[Element]]:
                     break
                 card = element
             around[card] = len(text_of(card))
-        # A job can be there twice, such as below a picture.
-        cards[page] = sorted(around, key=around.__getitem__, reverse=True)
+        raw[page] = around
+        for parent in {card.parent for card in around if card.parent is not None}:
+            parents[parent] += 1
+    cards: dict[str, list[Element]] = {}
+    for page, around in raw.items():
+        ranked = sorted(
+            around.items(),
+            key=lambda item: (
+                parents[item[0].parent] >= 2 if item[0].parent is not None else False,
+                item[1] <= _COMPACT_CARD_CHARS,
+                item[1],
+            ),
+            reverse=True,
+        )
+        cards[page] = [card for card, _ in ranked]
     return cards
 
 

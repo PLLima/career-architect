@@ -173,6 +173,67 @@ class CopiedListTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finds no list of jobs"):
             read_copied_list(page_of(short))
 
+    def test_split_pane_portal_keeps_all_cards_and_clean_selected_job(self) -> None:
+        """One open job beside a list must neither hide the list nor corrupt its selected card."""
+        prose = (
+            "Our engineering team builds low-latency infrastructure and reliable distributed "
+            "services for European customers. "
+        ) * 25
+        right_pane = (
+            '<div id="jobsearch-ViewjobPaneWrapper">'
+            "<h1>Quantitative Research Intern</h1>"
+            '<a href="https://fr.indeed.com/rc/clk?jk=0123456789abcde0">'
+            "Continuer pour postuler</a>"
+            "<div>60 Avenue Marcel Dassault, 37200 Tours</div>"
+            f"<h2>Détails du poste</h2><h2>Description du poste</h2><p>{prose}</p></div>"
+        )
+        items = "".join(indeed(number, *said) for number, said in enumerate(CARDS))
+        without_jsonld = f"<html><body><main><ul>{items}</ul>{right_pane}</main></body></html>"
+        copied = read_copied_list(without_jsonld, "Indeed")
+        self.assertEqual(len(copied.jobs), len(CARDS))
+        self.assertEqual(
+            (copied.jobs[0].title, copied.jobs[0].company),
+            ("Quantitative Research Intern", "Acme Capital"),
+        )
+        self.assertEqual(copied.jobs[0].places, ("Paris, Île-de-France, France (Hybrid)",))
+        self.assertNotIn("Continuer pour postuler", copied.jobs[0].company)
+
+        # With JSON-LD for the single open job: list still extracted, text attached only to job 0.
+        jsonld = (
+            '<script type="application/ld+json">'
+            '{"@context":"https://schema.org","@type":"JobPosting",'
+            '"title":"Quantitative Research Intern",'
+            '"hiringOrganization":{"name":"Acme Capital"},'
+            f'"description":"{prose}",'
+            '"url":"https://fr.indeed.com/viewjob?jk=0123456789abcde0"}'
+            "</script>"
+        )
+        with_jsonld = (
+            f"<html><head>{jsonld}</head><body><main><ul>{items}</ul>{right_pane}</main>"
+            "</body></html>"
+        )
+        copied_json = read_copied_list(with_jsonld, "Indeed")
+        self.assertEqual(len(copied_json.jobs), len(CARDS))
+        self.assertIn("low-latency infrastructure", copied_json.jobs[0].text)
+        self.assertTrue(all(not job.text for job in copied_json.jobs[1:]))
+
+        # Non-hardcoded split-pane portal with fewer than 10 cards and > 1,500 chars in right pane.
+        other_cards = "".join(
+            f'<li class="card"><a href="https://jobs.example.org/emplois/9900{n}.html">'
+            f"<h2>{title}</h2></a><div>{company}</div><div>{place}</div></li>"
+            for n, (title, company, place) in enumerate(CARDS)
+        )
+        other_right = (
+            '<section class="job-details">'
+            "<h1>Quantitative Research Intern</h1>"
+            '<a href="https://jobs.example.org/emplois/99000.html">Voir l offre</a>'
+            f"<p>{prose}</p></section>"
+        )
+        other_html = f"<html><body><main><ul>{other_cards}</ul>{other_right}</main></body></html>"
+        other_copied = read_copied_list(other_html)
+        self.assertEqual(len(other_copied.jobs), len(CARDS))
+        self.assertEqual(other_copied.jobs[0].places, ("Paris, Île-de-France, France (Hybrid)",))
+
     def test_what_has_no_list_says_what_to_do(self) -> None:
         """Only text, another page, half a link, or far too much."""
         for html, sentence in (

@@ -87,7 +87,7 @@ LinkedIn, Indeed and many others do not allow programs to read their lists, ask 
 2. Scroll through the list, then select everything on the page (`Ctrl`+`A`) and copy it.
 3. Select **Paste a Copied Page**, paste it, and select **Find Jobs**.
 
-The jobs of the page then join the others, and what does not fit is left out in the same way.
+The jobs of the page then join the others, and what does not fit is left out in the same way. On split-pane portals (one open job beside the list), every loaded card in the list is read; only the open job can bring its full description, while the others are judged by their cards until you open them in your browser.
 
 The sites that fit what you look for come first, and **All sites** has every other one. **Address never tried** says that nobody could check where a search leads, so it can show an error.
 

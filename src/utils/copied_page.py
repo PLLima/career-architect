@@ -13,11 +13,14 @@ from typing import Final
 from urllib.parse import urlsplit
 
 from src.utils.company_names import is_company
-from src.utils.job_harvest import jobs_on
+from src.utils.job_harvest import completed, jobs_on
 from src.utils.job_sites import site_of
-from src.utils.open_jobs import OpenJob
+from src.utils.open_jobs import MAX_TEXT_CHARS, OpenJob
 from src.utils.open_yourself import CLOSED_SITES
 from src.utils.page_content import read_html
+from src.utils.page_data import named_postings, postings_in
+from src.utils.page_tree import read_tree
+from src.utils.page_values import values_in
 
 ONLY_TEXT = (
     "The app needs the links of the jobs, and this is only text: copy the list from the page "
@@ -110,6 +113,34 @@ def _most_common(hosts: Iterable[str]) -> tuple[str, bool]:
     return host, 2 * count > counted.total()
 
 
+def _attach_open_posting(
+    jobs: tuple[OpenJob, ...], html: str, address: str
+) -> tuple[OpenJob, ...]:
+    """
+    On split-pane portals (one open job beside the list), attach structured posting text
+    only to the matching listed job without altering any other card.
+    """
+    root = read_tree(html)
+    values = tuple(values_in(root))
+    postings = postings_in(values, address) or postings_in(named_postings(root), address)
+    if len(postings) != 1 or not postings[0].text.strip():
+        return jobs
+    posting = postings[0]
+    url_match = _as_it_opens(OpenJob("", posting.job.url)).url
+    title_key = posting.job.title.casefold().strip()
+    updated: list[OpenJob] = []
+    attached = False
+    for job in jobs:
+        same_url = bool(url_match) and job.url == url_match
+        same_title = bool(title_key) and job.title.casefold().strip() == title_key
+        if not attached and not job.text and (same_url or same_title):
+            updated.append(completed(job, posting.text[:MAX_TEXT_CHARS]))
+            attached = True
+        else:
+            updated.append(job)
+    return tuple(updated)
+
+
 def read_copied_list(html: str, source: str = "") -> CopiedList:
     """The jobs in a copied page. Raises `ValueError` with what to do when there are none."""
     if len(html.encode("utf-8", "replace")) > MAX_PAGE_BYTES:
@@ -126,10 +157,12 @@ def read_copied_list(html: str, source: str = "") -> CopiedList:
     if not (known or here):
         # Nobody can open the jobs of a page whose links lead nowhere.
         raise ValueError(NO_JOBS)
-    page = read_html(_with_own_addresses(html), address)
+    rewritten = _with_own_addresses(html)
+    page = read_html(rewritten, address, prefer_list=True)
     jobs = tuple(map(_as_it_opens, jobs_on(page.listed.jobs))) if page.listed else ()
     if not jobs:
         raise ValueError(NO_JOBS)
+    jobs = _attach_open_posting(jobs, rewritten, address)
     site = source or _known_at(own)
     if site in _KNOWN and _KNOWN[site].kind == "employer":
         employer = _KNOWN[site].name

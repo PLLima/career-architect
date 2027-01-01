@@ -191,10 +191,13 @@ def _list_on(
     )
 
 
-def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent:
+def read_html(
+    html: str, url: str, first: ListPart | None = None, *, prefer_list: bool = False
+) -> PageContent:
     """
     What the page at `url` is about. It is a later part of a list whose `first` part is given,
-    and may hold fewer jobs than make a list, or a single one.
+    and may hold fewer jobs than make a list, or a single one. With `prefer_list=True` (used for
+    pasted search pages), an open right-hand detail pane does not hide the list beside it.
     """
     root = read_tree(html)
     follow_base(root, url)
@@ -202,11 +205,11 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     board = board_on(html, url) if not first and is_about_jobs(url, title) else ""
     values = tuple(values_in(root))
     postings = postings_in(values, url) or postings_in(named_postings(root), url)
-    if len(postings) == 1 and not first:
+    if len(postings) == 1 and not first and not prefer_list:
         return _posting_page(root, url, title, postings[0])
     part = _main_part(root)
     whole = text_of(part, points=True)
-    named = None if first else posting_in(values, url)
+    named = None if first or prefer_list else posting_in(values, url)
     if named and not _shows(whole, named):
         return _posting_page(root, url, title, named)
     found = find_jobs(root, url, first.kind if first else ())
@@ -220,16 +223,17 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     )
     if page.is_posting and not is_job_page(urlsplit(board)):
         page = replace(page, elsewhere=replace(page.elsewhere, board=""))
-    if found and is_of_kind(url, found.kind):
+    if found and not prefer_list and is_of_kind(url, found.kind):
         return replace(page, text=_without_other_jobs(part, found))
     known = jobs_in(values, url)
-    if postings and len(postings) >= len(known.jobs):
+    if postings and len(postings) >= len(known.jobs) and not (prefer_list and found):
         # The standard form says more about each job, and never how many there are.
         total = known.total if len(postings) == len(known.jobs) else 0
         known = DataJobs(tuple(posting.job for posting in postings), total)
     count = max(len(known.jobs), len(found.jobs) if found else 0)
     rest = sentences_of(text_of(part, without=found.cards if found else ()))
-    is_list = count >= _FEW_JOBS or (count >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
+    few_ok = count >= MIN_JOBS and (prefer_list or len(rest) <= _MUCH_TEXT)
+    is_list = count >= _FEW_JOBS or few_ok
     if not (is_list or (count and (first or (found and found.is_certain)))):
         # The data of a page that shows nothing can say that there is no job.
         is_empty = page.needs_browser and not count and is_about_jobs(url, title)
